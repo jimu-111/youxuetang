@@ -32,7 +32,8 @@ const KV_SECRET = 'yxt-feishu-2026';
 //   结果两边对不上 —— learnCard 写「≥11次」而 learnMin 是 16，trainCard 写「≥16次」而 trainMin 是 11，
 //   正好写反了（真发出去的卡片是内联拼的，没写数字，所以员工没被误导；但这三个函数是个雷）。
 //   现在：阈值只在这里定义一处，卡片文案一律读 TH.*，改阈值不可能再改漏。
-const TH = { examMin: 6, learnMin: 16, trainMin: 11 };
+// 2026-12-01 用户定：与页面周红绿灯统一为 考试≥5 / 培训≥7 / 学习≥11
+const TH = { examMin: 5, learnMin: 11, trainMin: 7 };
 
 // ===== 工具 =====
 function fmt(d) { return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
