@@ -644,7 +644,7 @@ async function main() {
     let rows = [];
     const FEISHU_SHEETS = [
         { id: '4054dd', colDate: 0, colReviewer: 8, colCategory: 6, colNote: 9, colProduct: 5 },
-        { id: 'mEiT35', colDate: 0, colReviewer: 6, colCategory: 10, colNote: 11, colProduct: 5 },
+        { id: 'mEiT35', colDate: 0, colReviewer: 6, colCategory: 10, colNote: 12, colProduct: 5 },   // 2026-12-04：失误备注改读 M 列（原 11=L 列失误细化分类）
         { id: 'LIfICo', colDate: 0, colReviewer: 5, colCategory: 4, colNote: 6, colProduct: 3 }
     ];
     for (const sh of FEISHU_SHEETS) {
