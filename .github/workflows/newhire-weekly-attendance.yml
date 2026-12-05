@@ -1,0 +1,24 @@
+name: 新人周出勤补录
+
+on:
+  workflow_dispatch:
+  # 只由 Cloudflare Worker 周一 10:00 准点 dispatch；不再保留 GitHub 原生 schedule，避免同一分钟重复发卡
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: newhire-weekly-attendance
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 读取前一周判责量/失误并发出勤卡片
+        run: node newhire-weekly-attendance.js
+        env:
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
