@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261204.1">
+    <meta name="yxt-ver" content="20261205.1">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -29,8 +29,12 @@
         .city-tabs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; background: white; padding: 8px 16px; border-radius: 60px; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
         .city-btn { background: #f1f5f9; border: none; padding: 6px 18px; border-radius: 40px; font-weight: 500; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 6px; }
         .city-btn.active { background: #1f3a6b; color: white; }
-        .stages-grid { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 32px; }
-        .stage-card { flex: 1; min-width: 230px; background: white; border-radius: 28px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); overflow: hidden; border: 1px solid #eef2f6; cursor: pointer; transition: 0.2s; }
+        .stages-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; margin-bottom: 32px; }
+        .stage-card { grid-column: span 3; min-width: 0; background: white; border-radius: 28px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); overflow: hidden; border: 1px solid #eef2f6; cursor: pointer; transition: 0.2s; }
+        .stage-card:nth-child(n+5) { grid-column: span 4; }
+        @media (max-width: 1200px) { .stage-card, .stage-card:nth-child(n+5) { grid-column: span 4; } }
+        @media (max-width: 900px) { .stage-card, .stage-card:nth-child(n+5) { grid-column: span 6; } }
+        @media (max-width: 600px) { .stage-card, .stage-card:nth-child(n+5) { grid-column: span 12; } }
         .stage-card:hover { transform: translateY(-3px); box-shadow: 0 16px 28px rgba(0,0,0,0.1); }
         .stage-header { padding: 18px 20px 12px; background: #fafcff; border-bottom: 2px solid; }
         .stage-name { font-size: 1.2rem; font-weight: 700; }
@@ -1973,7 +1977,16 @@
     let _feishuAutoTriggered = false; // 首次进入数据分析时自动拉取飞书（只触发一次）
     let currentFilterResult = null; // 当前时间范围筛选结果
     let currentDateRange = null; // 当前分析的时间范围
-    const WEEK_TARGETS = [{week:1,minEff:40,maxError:10},{week:2,minEff:70,maxError:7},{week:3,minEff:90,maxError:6},{week:4,minEff:110,maxError:5},{week:5,minEff:130,maxError:5},{week:6,minEff:150,maxError:5}];
+    // 2026-12-04：正式判责改为 4 周 + 最多 3 周延长；第 4–7 周统一按第 4 周目标
+    const WEEK_TARGETS = [
+        {week:1,minEff:60,maxError:10},
+        {week:2,minEff:90,maxError:8},
+        {week:3,minEff:120,maxError:5},
+        {week:4,minEff:140,maxError:4,minAccuracy:99.5,errorOrAccuracy:true},
+        {week:5,minEff:140,maxError:4,minAccuracy:99.5,errorOrAccuracy:true},
+        {week:6,minEff:140,maxError:4,minAccuracy:99.5,errorOrAccuracy:true},
+        {week:7,minEff:140,maxError:4,minAccuracy:99.5,errorOrAccuracy:true}
+    ];
     // 阶段时限已移到 DEFAULT_DEADLINE_CONFIG（管理后台可改，见下方纳期配置）
 
     // ==================== 站点配置（2026-11-21）====================
@@ -2050,30 +2063,18 @@
 
     // ==================== 纳期配置（2026-11-21）====================
     // 统一规则：纳期 = 阶段开始日 + 第几天；管理后台可改天数，不用改代码。
-    var DEADLINE_CONFIG_KEY = 'newhireDeadlineConfig';
+    // 2026-12-04：7 阶段纳期；只保留阶段级纳期，不配检查项偏移
+    var DEADLINE_CONFIG_KEY = 'newhireDeadlineConfigV2';
     var DEFAULT_DEADLINE_CONFIG = {
-        version: 1,
+        version: 2,
         stages: {
-            '0': { limitDays: 5, items: [
-                { key: 'theory', label: '理论学习', offsetDays: 2 },
-                { key: 'online', label: '线上考试', offsetDays: 4 },
-                { key: 'practical', label: '实操考试', offsetDays: 5 }
-            ]},
-            '1': { limitDays: 5, items: [
-                { key: 'manhattan', label: '曼哈顿系统', offsetDays: 2 },
-                { key: 'athena', label: '雅典娜系统', offsetDays: 3 },
-                { key: 'responsibility', label: '责任方详解', offsetDays: 4 },
-                { key: 'judgment', label: '判责详解', offsetDays: 5 }
-            ]},
-            '2': { limitDays: 2, items: [
-                { key: 'fullCheck', label: '实操全检考试', offsetDays: 2 }
-            ]},
-            '3': { limitDays: 2, items: [
-                { key: 'mock', label: '模拟判责', offsetDays: 2 }
-            ]},
-            '4': { limitDays: 42, items: [
-                { key: 'formal', label: '正式判责', offsetDays: 42 }
-            ]}
+            '0': { limitDays: 1, items: [] },
+            '1': { limitDays: 2, items: [] },
+            '2': { limitDays: 4, items: [] },
+            '3': { limitDays: 2, items: [] },
+            '4': { limitDays: 2, items: [] },
+            '5': { limitDays: 1, items: [] },
+            '6': { limitDays: 28, items: [] }
         }
     };
     function getDeadlineConfig() {
@@ -2193,102 +2194,332 @@
         return '<div class="deadline-line' + cls + '">📅 最近纳期：' + escapeHtml(x.item.label) + ' ' + fmtShortDate(x.st.due) + '（' + deadlineStatusText(x.st) + '）</div>';
     }
 
+    // 2026-12-04：SOP 7 阶段。周达标：1–3 周看人效+失误；4–7 周看人效，并且（失误达标 或 准确率达标）
+    function _weekMet(eff, mis, accuracy, t) {
+        if (eff === null || eff === undefined || mis === null || mis === undefined || !t) return false;
+        if (eff < t.minEff) return false;
+        if (mis <= t.maxError) return true;
+        return !!(t.errorOrAccuracy && accuracy !== null && accuracy !== undefined && accuracy >= t.minAccuracy);
+    }
     const STAGES_DETAIL = [
-        { id:0, name:"一、学习地图SOP", sub:"理论/线上/实操考试", weight:0.2, standards:"理论100% + 线上≥90 + 实操≥90", returnRule:"无退回机制", tableHeaders:["考核项目","标准要求","成绩","是否通过"], getRows:s=>[
-            {key:"theory",item:"理论学习",standard:"完成率100%",value:s.stageProgress.theoryPercent??(s.stageProgress.theoryPassed?100:0),unit:"%",passed:s.stageProgress.theoryPassed},
-            {key:"online",item:"线上考试",standard:"≥90分",value:s.stageProgress.onlineScore??(s.stageProgress.onlinePassed?92:0),unit:"分",passed:s.stageProgress.onlinePassed},
-            {key:"practical",item:"实操考试",standard:"≥90分",value:s.stageProgress.practicalScore??(s.stageProgress.practicalPassed?95:0),unit:"分",passed:s.stageProgress.practicalPassed}],
-          checkCompletion:s=>s.stageProgress.theoryPassed&&s.stageProgress.onlinePassed&&s.stageProgress.practicalPassed, getScore:s=>{ let sc=0; if(s.stageProgress.theoryPassed) sc+=40; if(s.stageProgress.onlinePassed) sc+=30; if(s.stageProgress.practicalPassed) sc+=30; return sc; }
+        { id:0, name:"一、初入转转 + 安全培训", sub:"1天 · 企业文化 / 安全", weight:0.05, standards:"6项完成；安全记录必传", returnRule:"不通过留在本阶段", tableHeaders:["模块","学习内容","完成标准","状态","是否通过","记录上传"], getRows:s=>{
+            var a=s.stageProgress.stage1||{status:{},pass:{}};
+            return [
+                {key:"culture",item:"企业文化",doc:{label:"转转新版文化体系白皮书、公司业务流程（初入转转-回收第一课）",url:"https://zhuanspirit.feishu.cn/wiki/MwYowts2yiEdLVksZV3cuwf4nCe"},standard:"熟悉公司业务流程",status:a.status.culture,passed:a.pass.culture,upload:s.stageProgress.uploads?.["s1_culture"]},
+                {key:"materials",item:"资料下发",doc:{label:"复核 SOP、业务规则、红线清单、工具"},standard:"新人签收资料包",status:a.status.materials,passed:a.pass.materials,upload:s.stageProgress.uploads?.["s1_materials"]},
+                {key:"team",item:"团队融入",doc:{label:"岗位分工、站点规则、沟通群、导师"},standard:"入群、明确导师与对接人",status:a.status.team,passed:a.pass.team,upload:s.stageProgress.uploads?.["s1_team"]},
+                {key:"expectation",item:"预期对齐",doc:{label:"4 周节奏、考核标准、容错政策"},standard:"知晓培养目标与要求",status:a.status.expectation,passed:a.pass.expectation,upload:s.stageProgress.uploads?.["s1_expectation"]},
+                {key:"safetyOps",item:"安全操作规范",doc:{label:"安全生产全流程、风险规避、隐患排除、自救（质检中心综合安全培训）",url:"https://zhuanspirit.feishu.cn/file/IrGObIB4ColV3PxqBJ5c3uQ7nxe"},standard:"全程参与并通过安全考核",status:a.status.safetyOps,passed:a.pass.safetyOps,upload:s.stageProgress.uploads?.["s1_safetyOps"],required:true},
+                {key:"safetyGroup",item:"复核组安全规范",doc:{label:"组内安全操作细节、隐患规避"},standard:"上手操作合规、签字",status:a.status.safetyGroup,passed:a.pass.safetyGroup,upload:s.stageProgress.uploads?.["s1_safetyGroup"],required:true}
+            ];
+        }, checkCompletion:s=>{ var a=s.stageProgress.stage1||{status:{},pass:{}}; var keys=["culture","materials","team","expectation","safetyOps","safetyGroup"]; return keys.every(function(k){ return !!a.pass[k]; }) && !!s.stageProgress.uploads?.["s1_safetyOps"] && !!s.stageProgress.uploads?.["s1_safetyGroup"]; }, getScore:s=>{ var a=s.stageProgress.stage1||{pass:{}}; var keys=["culture","materials","team","expectation","safetyOps","safetyGroup"]; return Math.round(keys.filter(function(k){return !!a.pass[k];}).length/keys.length*100); }
         },
-        { id:1, name:"二、师傅带教", sub:"曼哈顿/雅典娜/责任方/判责", weight:0.15, standards:"完成曼哈顿、雅典娜、责任方、判责四大模块", returnRule:"无退回机制", tableHeaders:["模块","文档内容","完成标准","状态","是否通过"], getRows:s=>[
-            {key:"manhattan",item:"曼哈顿系统",doc:{label:"📄 打开文档",url:"https://zhuanspirit.feishu.cn/docx/Av5CdYKQIozbqcxmIgCcbFqNn2c"},standard:"完成学习",value:s.stageProgress.manhattan?"已完成":"未进行",passed:s.stageProgress.manhattan||false},
-            {key:"athena",item:"雅典娜系统",doc:{label:"📄 打开文档",url:"https://zhuanspirit.feishu.cn/wiki/MRbowELQ5im3sok0l90cPtaNnkg"},standard:"完成学习",value:s.stageProgress.athena?"已完成":"未进行",passed:s.stageProgress.athena||false},
-            {key:"responsibility",item:"责任方详解",doc:{label:"📄 打开文档",url:"https://doc.weixin.qq.com/sheet/e3_AI0AcAZaAOoqjyaU3PFS2y7G30sC4?scode=AJ4AfQfgAAwVwnC6acAXsABgYYAJo&tab=59dcqp"},standard:"掌握",value:s.stageProgress.responsibility?"已完成":"未进行",passed:s.stageProgress.responsibility||false},
-            {key:"judgment",item:"判责详解",doc:{label:"带教人员讲解"},standard:"掌握",value:s.stageProgress.judgment?"已完成":"未进行",passed:s.stageProgress.judgment||false}],
-          checkCompletion:s=>s.stageProgress.mentorComplete, getScore:s=>{ let sc=0; if(s.stageProgress.manhattan) sc+=25; if(s.stageProgress.athena) sc+=25; if(s.stageProgress.responsibility) sc+=25; if(s.stageProgress.judgment) sc+=25; return sc; }
+        { id:1, name:"二、业务熟悉 + 质检标准学习", sub:"2天 · 业务 / 20台实操", weight:0.15, standards:"业务与标准全部通过", returnRule:"不通过留在本阶段", tableHeaders:["模块","子模块","学习内容","完成标准","录入 / 判定","记录上传"], getRows:s=>{
+            var a=s.stageProgress.stage2||{};
+            return [
+                {key:"business",item:"回收业务了解",doc:{label:"上门/门店回收流程、工程师回收场景",url:"https://wxdaxue.zhuanspirit.com/#/new/course/detail/4721?preview=0&page=2&trainingId=8031&pushRecordId=126443"},standard:"讲解全流程及区别",passed:a.business,upload:s.stageProgress.uploads?.["s2_business"]},
+                {key:"warehouse",item:"大仓质检流程",doc:{label:"大仓各环节质检流程",url:"https://zhuanspirit.feishu.cn/wiki/WrXwwkxB4iXM00kr6pkcDFBynef"},standard:"随机抽问能口述",passed:a.warehouse,upload:s.stageProgress.uploads?.["s2_warehouse"]},
+                {key:"map",item:"回收标准学习 / 学习地图",doc:{label:"手机品类复核标准（学习地图）",url:"https://zhuanspirit.feishu.cn/wiki/T9aywLMeRicuVFkwLroc4l9On99"},standard:"手机品类完成率100%",passed:a.mapPassed,value:a.mapRate||0,unit:"%",upload:s.stageProgress.uploads?.["s2_map"]},
+                {key:"online",item:"回收标准学习 / 线上考试",doc:{label:"学习地图里的线上考试"},standard:"≥90分",passed:a.onlinePassed,value:a.onlineScore||0,unit:"分",upload:s.stageProgress.uploads?.["s2_online"]},
+                {key:"practical",item:"回收标准学习 / 实操考试",doc:{label:"学习地图全检实操考试"},standard:"≥90分",passed:a.practicalPassed,value:a.practicalScore||0,unit:"分",upload:s.stageProgress.uploads?.["s2_practical"]}
+            ];
+        }, checkCompletion:s=>{ var a=s.stageProgress.stage2||{}; return !!(a.business&&a.warehouse&&a.mapPassed&&a.onlinePassed&&a.practicalPassed); }, getScore:s=>{ var a=s.stageProgress.stage2||{}; var scores=[a.business?100:0,a.warehouse?100:0,Math.min(100,a.mapRate||0),Math.min(100,a.onlineScore||0),Math.min(100,a.practicalScore||0)]; return Math.round(scores.reduce(function(x,y){return x+y;},0)/5); }
         },
-        { id:2, name:"三、实操全检考试", sub:"50台·通过率≥90%", weight:0.2, standards:"通过率≥90%方可晋级", returnRule:"未通过需重考，连续三次未通过自动退回师傅带教阶段", tableHeaders:["考试次数","项目","模板链接","标准","通过率(%)","是否通过","附件"], getRows:s=>{ return s.stageProgress.fullCheckScores.map((score,idx)=>({attempt:idx+1,item:`第${idx+1}次考试`,standard:"≥90%",value:score,unit:"%",passed:score>=90})); }, extraFile:true,
-          checkCompletion:s=>s.stageProgress.fullCheckPassed, getScore:s=>Math.min(100, s.stageProgress.fullCheckRate||0)
+        { id:2, name:"三、复核业务与系统 + 跟岗带教", sub:"4天 · 系统 / 判责 / 跟岗", weight:0.15, standards:"9项全部通过", returnRule:"不通过留在本阶段", tableHeaders:["模块","子模块","学习内容","完成标准","是否通过","记录上传"], getRows:s=>{
+            var a=s.stageProgress.stage3||{};
+            return [
+                {key:"responsibility",item:"复核职责",doc:{label:"复核组定位、判责系统、单据流转、岗位边界",url:"https://zhuanspirit.feishu.cn/wiki/MRbowELQ5im3sok0l90cPtaNnkg"},standard:"能口述复核全流程",passed:a.responsibility,upload:s.stageProgress.uploads?.["s3_responsibility"]},
+                {key:"orderType",item:"订单类型",doc:{label:"常规单、大差额单、修复单、豁免单、申诉单识别"},standard:"能识别各类订单",passed:a.orderType,upload:s.stageProgress.uploads?.["s3_orderType"]},
+                {key:"appeal",item:"申诉与修复",doc:{label:"申诉成立/不成立口径、修复单处理流程",url:"https://zhuanspirit.feishu.cn/docx/XDDddrkmPoyRlPxGWcNcde2Sncr"},standard:"能说明申诉与修复路径",passed:a.appeal,upload:s.stageProgress.uploads?.["s3_appeal"]},
+                {key:"shadow",item:"影子跟岗",doc:{label:"旁听真实单据、记录判责理由（跟岗笔记）",url:"https://zhuanspirit.feishu.cn/file/GaPkb88oEoF83sx3D3Cc69nUndg"},standard:"跟岗笔记≥1份",passed:a.shadow,upload:s.stageProgress.uploads?.["s3_shadow"]},
+                {key:"repeat",item:"复述复核",doc:{label:"复述判断思路、导师纠偏（手机/平板逻辑库）"},standard:"关键场景无原则性偏差",passed:a.repeat,upload:s.stageProgress.uploads?.["s3_repeat"]},
+                {key:"cases",item:"高频案例",doc:{label:"误判、漏判、漏传等新手易错案例"},standard:"错题笔记归档",passed:a.cases,upload:s.stageProgress.uploads?.["s3_cases"]},
+                {key:"qa",item:"每日答疑",doc:{label:"每日 30 分钟答疑"},standard:"当日疑问清零并记录",passed:a.qa,upload:s.stageProgress.uploads?.["s3_qa"]},
+                {key:"review",item:"阶段复盘",doc:{label:"第 2 周末一对一复盘，形成补训清单"},standard:"形成补训清单",passed:a.review,upload:s.stageProgress.uploads?.["s3_review"]},
+                {key:"exam",item:"判责标准",doc:{label:"判责标准、差额认定、责任区分、风险红线（手机题库）"},standard:"考试通过",passed:a.examPassed,value:a.examScore||0,unit:"分",exam:true}
+            ];
+        }, checkCompletion:s=>{ var a=s.stageProgress.stage3||{}; return !!(a.responsibility&&a.orderType&&a.examPassed&&a.appeal&&a.shadow&&a.repeat&&a.cases&&a.qa&&a.review); }, getScore:s=>{ var a=s.stageProgress.stage3||{}; var scores=[a.responsibility?100:0,a.orderType?100:0,Math.min(100,a.examScore||0),a.appeal?100:0,a.shadow?100:0,a.repeat?100:0,a.cases?100:0,a.qa?100:0,a.review?100:0]; return Math.round(scores.reduce(function(x,y){return x+y;},0)/9); }
         },
-        { id:3, name:"四、模拟判责", sub:"50单·通过率≥90%", weight:0.2, standards:"通过率≥90%方可晋级", returnRule:"未通过需重考，连续三次未通过自动退回实操全检阶段", tableHeaders:["考试次数","项目","模板链接","标准","通过率(%)","是否通过","附件"], getRows:s=>{ return s.stageProgress.mockScores.map((score,idx)=>({attempt:idx+1,item:`第${idx+1}次考试`,standard:"≥90%",value:score,unit:"%",passed:score>=90})); }, extraFile:true,
-          checkCompletion:s=>s.stageProgress.mockPassed, getScore:s=>Math.min(100, s.stageProgress.mockRate||0)
+        { id:3, name:"四、全检实操", sub:"2天 · 50台 · 3次机会", weight:0.15, standards:"通过率≥90%", returnRule:"每次不达标发卡片；3次不过进入新人评估", tableHeaders:["考试次数","项目","模板链接","标准","通过率(%)","是否通过","记录上传"], getRows:s=>{ return (s.stageProgress.fullCheckScores||[]).map((score,idx)=>({attempt:idx+1,item:`第${idx+1}次考试`,standard:"≥90%",value:score,unit:"%",passed:score>=90})); }, extraFile:true,
+          checkCompletion:s=>s.stageProgress.fullCheckPassed, getScore:s=>Math.max(0,...(s.stageProgress.fullCheckScores||[]))
         },
-        { id:4, name:"五、正式判责", sub:"周人效&失误", weight:0.25, standards:"周人效/失误阶梯考核", returnRule:"前3周连续两周未达标，自动退回模拟判责阶段", tableHeaders:["周次","人效要求","失误要求","出勤天数","学员人效","学员失误","准确率","达标"], getRows:s=>{
-            const maxWeek = Math.max(s.stageProgress.maxWeek || 6, s.stageProgress.formalWeek);
+        { id:4, name:"五、模拟判责", sub:"2天 · 50单 · 3次机会", weight:0.15, standards:"通过率≥90%", returnRule:"每次不达标发卡片；3次不过进入新人评估", tableHeaders:["考试次数","项目","模板链接","标准","通过率(%)","是否通过","记录上传"], getRows:s=>{ return (s.stageProgress.mockScores||[]).map((score,idx)=>({attempt:idx+1,item:`第${idx+1}次考试`,standard:"≥90%",value:score,unit:"%",passed:score>=90})); }, extraFile:true,
+          checkCompletion:s=>s.stageProgress.mockPassed, getScore:s=>Math.max(0,...(s.stageProgress.mockScores||[]))
+        },
+        { id:5, name:"六、复核-品控", sub:"1天 · 5项正式考核", weight:0.10, standards:"5项全部通过", returnRule:"全部通过自动进下一阶段；有未通过可手动进入", tableHeaders:["考核项","标准","成绩","是否通过","记录上传"], getRows:s=>{
+            var a=s.stageProgress.stage6||{}; var tools=a.tools||{}; var toolCount=["split","warning","kb","yxt","dashboard"].filter(function(k){return !!tools[k];}).length;
+            return [
+                {key:"businessExam",item:"业务笔试",doc:{label:"判责标准、差额认定、责任区分、风险红线（手机题库）"},standard:"≥85分",passed:a.businessExamPassed,value:a.businessExamScore||0,unit:"分",exam:true},
+                {key:"practicalDocs",item:"实操单据",doc:{label:"独立处理≥50单、无明显/低级失误的记录"},standard:"独立处理≥50单，无明显/低级失误",passed:a.practicalDocs,upload:s.stageProgress.uploads?.["s6_practicalDocs"]},
+                {key:"accuracy",item:"复核准确率",doc:{label:"数据看板 + 抽检记录"},standard:"≥99%",passed:a.accuracy,upload:s.stageProgress.uploads?.["s6_accuracy"]},
+                {key:"tools",item:"工具操作",doc:{label:"分流、预警、智能库、优学堂、看板"},standard:"5项全部会用",passed:toolCount===5,value:toolCount,unit:"/5"},
+                {key:"appeal",item:"申诉质量",doc:{label:"申诉记录核查"},standard:"无因口径错误导致的有效投诉/售后",passed:a.appeal,upload:s.stageProgress.uploads?.["s6_appeal"]}
+            ];
+        }, checkCompletion:s=>{ var a=s.stageProgress.stage6||{}; var tools=a.tools||{}; return !!(a.businessExamPassed&&a.practicalDocs&&a.accuracy&&a.appeal&&["split","warning","kb","yxt","dashboard"].every(function(k){return !!tools[k];})); }, getScore:s=>{ var a=s.stageProgress.stage6||{}; var tools=a.tools||{}; var toolCount=["split","warning","kb","yxt","dashboard"].filter(function(k){return !!tools[k];}).length; var scores=[Math.min(100,a.businessExamScore||0),a.practicalDocs?100:0,a.accuracy?100:0,toolCount/5*100,a.appeal?100:0]; return Math.round(scores.reduce(function(x,y){return x+y;},0)/5); }
+        },
+        { id:6, name:"七、正式判责", sub:"28天 · 4周目标", weight:0.25, standards:"周人效/失误目标；第4/6/7周新人评估", returnRule:"不退回；不达标发卡片；延长/优化处理", tableHeaders:["周次","人效要求","失误要求","周判责量","出勤天数","学员人效","学员失误","准确率","达标","建议操作"], getRows:s=>{
+            const maxWeek = Math.max(s.stageProgress.maxWeek || 4, s.stageProgress.formalWeek || 1);
             let rows = [];
             for(let i=1;i<=maxWeek;i++){
                 let t = WEEK_TARGETS[Math.min(i-1, WEEK_TARGETS.length-1)];
-                let eff = s.stageProgress.weeklyEff?.[i] ?? (i===s.stageProgress.formalWeek ? s.stageProgress.currentEfficiency : (i<s.stageProgress.formalWeek ? (s.stageProgress.historicalEff?.[i] ?? 0) : null));
-                let mis = s.stageProgress.weeklyMis?.[i] ?? (i===s.stageProgress.formalWeek ? s.stageProgress.currentMistakes : (i<s.stageProgress.formalWeek ? (s.stageProgress.historicalMis?.[i] ?? 0) : null));
-                let isCurrent = (i === s.stageProgress.formalWeek);
-                let isFuture = (i > s.stageProgress.formalWeek);
-                let met = (!isCurrent && !isFuture && eff !== null && mis !== null && eff >= t.minEff && mis <= t.maxError);
-                let status = isCurrent ? 'current' : (isFuture ? 'future' : (met ? 'pass' : 'fail'));
+                let eff = s.stageProgress.weeklyEff?.[i] ?? (i===s.stageProgress.formalWeek ? s.stageProgress.currentEfficiency : (i<s.stageProgress.formalWeek ? (s.stageProgress.historicalEff?.[i] ?? null) : null));
+                let mis = s.stageProgress.weeklyMis?.[i] ?? (i===s.stageProgress.formalWeek ? s.stageProgress.currentMistakes : (i<s.stageProgress.formalWeek ? (s.stageProgress.historicalMis?.[i] ?? null) : null));
                 let att = s.stageProgress.weeklyAttendance?.[i] ?? (i===s.stageProgress.formalWeek ? (s.stageProgress.currentAttendance ?? null) : (i<s.stageProgress.formalWeek ? (s.stageProgress.historicalAttendance?.[i] ?? null) : null));
-                let total = (att !== null && eff !== null && att > 0 && eff > 0) ? att * eff : 0;
+                let volume = s.stageProgress.weeklyVolume?.[i] ?? null;
+                let total = (att !== null && eff !== null && att > 0 && eff > 0) ? att * eff : (volume || 0);
                 let acc = (total > 0 && mis !== null) ? Math.round((total - mis) / total * 10000) / 100 : null;
-                rows.push({week:i, standardEff:`≥${t.minEff}`, standardErr:`≤${t.maxError}`, attValue: att, effValue: eff, misValue: mis, accuracy: acc, status: status, isCurrent: isCurrent});
+                let met = _weekMet(eff, mis, acc, t);
+                let isCurrent = (i === (s.stageProgress.formalWeek || 1));
+                let isFuture = (i > (s.stageProgress.formalWeek || 1));
+                let status = isCurrent ? 'current' : (isFuture ? 'future' : (met ? 'pass' : 'fail'));
+                let errText = t.errorOrAccuracy ? ('≤'+t.maxError+' 或准确率≥'+t.minAccuracy+'%') : ('≤'+t.maxError);
+                rows.push({week:i, volume:volume, standardEff:'≥'+t.minEff, standardErr:errText, attValue:att, effValue:eff, misValue:mis, accuracy:acc, status:status, isCurrent:isCurrent});
             }
             return rows;
-        }, checkCompletion:s=>s.stageProgress.graduatedFormal===true, getScore:s=>{ if(s.stageProgress.graduatedFormal) return 100; let total=0, count=0; for(let i=1;i<=6;i++){ let eff=s.stageProgress.weeklyEff?.[i]??(i===s.stageProgress.formalWeek?s.stageProgress.currentEfficiency:null); let mis=s.stageProgress.weeklyMis?.[i]??(i===s.stageProgress.formalWeek?s.stageProgress.currentMistakes:null); if(eff!==null && mis!==null){ let effScore=Math.min(100, (eff/WEEK_TARGETS[i-1].minEff)*50); let misScore=Math.max(0, 50-(mis/WEEK_TARGETS[i-1].maxError)*50); total+=Math.min(100, effScore+misScore); count++; } } return count>0?Math.round(total/count):0; }
+        }, checkCompletion:s=>s.stageProgress.graduatedFormal===true, getScore:s=>{ if(s.stageProgress.graduatedFormal) return 100; let total=0, count=0; for(let i=1;i<=7;i++){ let eff=s.stageProgress.weeklyEff?.[i]??(i===s.stageProgress.formalWeek?s.stageProgress.currentEfficiency:null); let mis=s.stageProgress.weeklyMis?.[i]??(i===s.stageProgress.formalWeek?s.stageProgress.currentMistakes:null); let att=s.stageProgress.weeklyAttendance?.[i]??(i===s.stageProgress.formalWeek?s.stageProgress.currentAttendance:null); if(eff!==null && mis!==null){ let t=WEEK_TARGETS[Math.min(i-1,WEEK_TARGETS.length-1)]; let acc=(att>0)?Math.round((att*eff-mis)/(att*eff)*10000)/100:null; let effScore=Math.min(100,(eff/t.minEff)*50); let misScore=Math.max(0,50-(mis/t.maxError)*50); total+=Math.min(100,effScore+misScore); count++; } } return count>0?Math.round(total/count):0; }
         }
     ];
 
+    // 旧 5 阶段：只用于已进档案馆的老学员，保证历史档案不被改写
+    const LEGACY_WEEK_TARGETS = [{week:1,minEff:40,maxError:10},{week:2,minEff:70,maxError:7},{week:3,minEff:90,maxError:6},{week:4,minEff:110,maxError:5},{week:5,minEff:130,maxError:5},{week:6,minEff:150,maxError:5}];
+    const LEGACY_STAGES_DETAIL = [
+        { id:0, name:"一、学习地图SOP", weight:0.20, checkCompletion:s=>s.stageProgress.theoryPassed&&s.stageProgress.onlinePassed&&s.stageProgress.practicalPassed, getScore:s=>{let n=0;if(s.stageProgress.theoryPassed)n+=40;if(s.stageProgress.onlinePassed)n+=30;if(s.stageProgress.practicalPassed)n+=30;return n;} },
+        { id:1, name:"二、师傅带教", weight:0.15, checkCompletion:s=>s.stageProgress.mentorComplete, getScore:s=>{let n=0;if(s.stageProgress.manhattan)n+=25;if(s.stageProgress.athena)n+=25;if(s.stageProgress.responsibility)n+=25;if(s.stageProgress.judgment)n+=25;return n;} },
+        { id:2, name:"三、实操全检考试", weight:0.20, checkCompletion:s=>s.stageProgress.fullCheckPassed, getScore:s=>Math.max(0,...(s.stageProgress.fullCheckScores||[])) },
+        { id:3, name:"四、模拟判责", weight:0.20, checkCompletion:s=>s.stageProgress.mockPassed, getScore:s=>Math.max(0,...(s.stageProgress.mockScores||[])) },
+        { id:4, name:"五、正式判责", weight:0.25, checkCompletion:s=>s.stageProgress.graduatedFormal===true, getScore:s=>{ if(s.stageProgress.graduatedFormal) return 100; let total=0,count=0; for(let i=1;i<=6;i++){ let eff=s.stageProgress.weeklyEff?.[i]??(i===s.stageProgress.formalWeek?s.stageProgress.currentEfficiency:null); let mis=s.stageProgress.weeklyMis?.[i]??(i===s.stageProgress.formalWeek?s.stageProgress.currentMistakes:null); if(eff!==null&&mis!==null){ let t=LEGACY_WEEK_TARGETS[i-1]; total+=Math.min(100,Math.min(100,(eff/t.minEff)*50)+Math.max(0,50-(mis/t.maxError)*50)); count++; } } return count>0?Math.round(total/count):0; } }
+    ];
+    function getLegacyStageResults(s){ return LEGACY_STAGES_DETAIL.map(st=>({name:st.name,score:st.getScore(s),passed:!!st.checkCompletion(s)})); }
+    function getLegacyTotalScore(s){ let t=0; LEGACY_STAGES_DETAIL.forEach(st=>{ t+=st.getScore(s)*st.weight; }); return Math.round(t); }
+    function getLegacyProgress(s){ let n=0; LEGACY_STAGES_DETAIL.forEach(st=>{ if(st.checkCompletion(s)) n++; }); return n/5*100; }
+    // 仪表盘：档案馆旧学员按旧 5 阶段，在培人员按 7 阶段
+    function _dashProgress(s){ return s && s.stageVersion === 5 ? getLegacyProgress(s) : s.getOverallProgress(); }
+    function _dashScore(s){ return s && s.stageVersion === 5 ? getLegacyTotalScore(s) : s.getTotalScore(); }
+
+    // 2026-12-04：没上传头像时按姓名生成（确定性，同一个人每次一样）
+    function makeNameAvatar(name) {
+        var raw = String(name || '').replace(/\s+/g, '');
+        var chars = Array.from(raw);
+        var text;
+        if (/[一-龥]/.test(raw)) text = chars.length <= 2 ? raw : chars.slice(-2).join('');
+        else text = raw.slice(0, 2).toUpperCase() || '?';
+        var palette = ['#2563eb', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#0369a1', '#15803d', '#c2410c', '#4f46e5', '#0e7490'];
+        var hash = 0;
+        for (var i = 0; i < raw.length; i++) hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
+        var bg = palette[hash % palette.length];
+        var fontSize = text.length <= 2 ? 38 : 30;
+        var safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" data-name-avatar="1">' +
+            '<rect width="96" height="96" rx="48" fill="' + bg + '"/>' +
+            '<text x="48" y="49" text-anchor="middle" dominant-baseline="central" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="' + fontSize + '" font-weight="700" fill="#ffffff">' + safe + '</text>' +
+            '</svg>';
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+    function isDefaultAvatar(url) {
+        return !url || /randomuser\.me|via\.placeholder|name-avatar/i.test(String(url));
+    }
+    function getStudentAvatar(student) {
+        if (!student) return makeNameAvatar('');
+        return isDefaultAvatar(student.avatar) ? makeNameAvatar(student.name) : student.avatar;
+    }
+
     class Student {
         constructor(id,name,avatarUrl,joinDate,site){
-            this.id=id; this.name=name; this.site=site; this.avatar=avatarUrl||`https://randomuser.me/api/portraits/lego/${Math.floor(Math.random()*20)+1}.jpg`; this.joinDate=joinDate||new Date().toISOString().slice(0,10);
-            this.stage=0; this.returnReason=null; this.graduatedDate=null; this.stageStartDate=new Date().toISOString().slice(0,10);
-            this.stageProgress={ theoryPassed:false,theoryPercent:0,onlinePassed:false,onlineScore:0,practicalPassed:false,practicalScore:0, mentorComplete:false,manhattan:false,athena:false,responsibility:false,judgment:false, fullCheckPassed:false,fullCheckRate:0,fullCheckAttempts:0,fullCheckFiles:[], fullCheckScores:[], mockPassed:false,mockRate:0,mockAttempts:0,mockFiles:[], mockScores:[], formalWeek:1,currentEfficiency:0,currentMistakes:0,consecutiveFailWeeks:0,graduatedFormal:false,returnFlag:false, maxWeek:6, weeklyEff:{},weeklyMis:{},historicalEff:{},historicalMis:{} };
+            this.id=id; this.name=name; this.site=site; this.avatar=(avatarUrl && !isDefaultAvatar(avatarUrl)) ? avatarUrl : makeNameAvatar(name); this.joinDate=joinDate||new Date().toISOString().slice(0,10);
+            this.stage=0; this.stageVersion=7; this.returnReason=null; this.graduatedDate=null; this.stageStartDate=new Date().toISOString().slice(0,10);
+            this.stageProgress={ theoryPassed:false,theoryPercent:0,onlinePassed:false,onlineScore:0,practicalPassed:false,practicalScore:0, mentorComplete:false,manhattan:false,athena:false,responsibility:false,judgment:false, fullCheckPassed:false,fullCheckRate:0,fullCheckAttempts:0,fullCheckFiles:[], fullCheckScores:[], mockPassed:false,mockRate:0,mockAttempts:0,mockFiles:[], mockScores:[], formalWeek:1,currentEfficiency:0,currentMistakes:0,currentAttendance:0,consecutiveFailWeeks:0,graduatedFormal:false,returnFlag:false, maxWeek:4, weeklyEff:{},weeklyMis:{},weeklyAttendance:{},weeklyVolume:{},weeklyAccuracy:{},weeklySource:{},historicalEff:{},historicalMis:{},historicalAttendance:{} };
             for(let i=0;i<3;i++){ this.stageProgress.fullCheckFiles[i]=null; this.stageProgress.mockFiles[i]=null; }
+            this.stageProgress.fullCheckExtra=false; this.stageProgress.mockExtra=false;
+            this.stageProgress.fullCheckEval=null; this.stageProgress.mockEval=null;
+            this.stageProgress.attemptRiskSent={};
+            // 2026-12-04：新人 SOP 7 阶段新增字段
+            this.stageProgress.stage1={ status:{culture:false,materials:false,team:false,expectation:false,safetyOps:false,safetyGroup:false}, pass:{culture:false,materials:false,team:false,expectation:false,safetyOps:false,safetyGroup:false} };
+            this.stageProgress.stage2={ business:false,warehouse:false,mapRate:0,mapPassed:false,onlineScore:0,onlinePassed:false,practicalScore:0,practicalPassed:false };
+            this.stageProgress.stage3={ responsibility:false,orderType:false,examScore:0,examPassed:false,examPushStatus:'',examCode:'',examAttempts:0,examRegenCount:0,appeal:false,shadow:false,repeat:false,cases:false,qa:false,review:false };
+            this.stageProgress.stage6={ businessExamScore:0,businessExamPassed:false,businessExamPushStatus:'',businessExamCode:'',businessExamAttempts:0,businessExamRegenCount:0,practicalDocs:false,accuracy:false,tools:{split:false,warning:false,kb:false,yxt:false,dashboard:false},appeal:false,evalShown:false };
+            this.stageProgress.uploads={};
+            this.stageProgress.choiceSet={};
+            this.stageProgress.formalEval={A:null,B:null,C:null};
+            this.stageProgress.formalExtend=0;
+            this.stageProgress.formalRisk=false;
+            this.stageProgress.leaderCardSent={};
+            this.stageProgress.week1Manual=false;
             this.graduatedToArchive=false;
         }
         getUsedDays(){return Math.max(1,Math.floor((new Date()-new Date(this.joinDate))/86400000));}
         getStageRemainingDays(){ return Math.max(0, getStageLimitDays(this.stage) - Math.max(0, Math.floor((new Date()-new Date(this.stageStartDate))/86400000))); }
-        getOverallProgress(){let c=0; if(STAGES_DETAIL[0].checkCompletion(this))c++; if(STAGES_DETAIL[1].checkCompletion(this))c++; if(STAGES_DETAIL[2].checkCompletion(this))c++; if(STAGES_DETAIL[3].checkCompletion(this))c++; if(this.stageProgress.graduatedFormal)c++; return (c/5)*100;}
-        getTotalScore(){ let total=0; for(let i=0;i<5;i++) total+=STAGES_DETAIL[i].getScore(this)*STAGES_DETAIL[i].weight; return Math.round(total); }
+        getOverallProgress(){let c=0; STAGES_DETAIL.forEach(st=>{ if(st.checkCompletion(this)) c++; }); return (c/STAGES_DETAIL.length)*100;}
+        getTotalScore(){ let total=0; STAGES_DETAIL.forEach(st=>{ total+=st.getScore(this)*st.weight; }); return Math.round(total); }
         getStageResults(){ return STAGES_DETAIL.map(s=>({name:s.name, score:s.getScore(this), passed:s.checkCompletion?.(this)??false })); }
         getStageStatusText(stageId){
             const stage = STAGES_DETAIL[stageId];
+            if(!stage) return '';
             if(stage.checkCompletion(this)) return "✅ 已完成";
-            if(stageId===2||stageId===3){
-                const attempts = stageId===2 ? this.stageProgress.fullCheckAttempts : this.stageProgress.mockAttempts;
-                const rate = stageId===2 ? this.stageProgress.fullCheckRate : this.stageProgress.mockRate;
+            if(stageId===3||stageId===4){
+                const attempts = stageId===3 ? this.stageProgress.fullCheckAttempts : this.stageProgress.mockAttempts;
+                const rate = stageId===3 ? this.stageProgress.fullCheckRate : this.stageProgress.mockRate;
                 if(attempts===0) return "📝 未开始";
                 if(attempts<3 && (rate||0) < 90) return `⚠️ 第${attempts}次未通过(${rate||0}%)，剩${3-attempts}次`;
-                if(attempts>=3 && (rate||0) < 90) return "❌ 三次未通过，将退回";
+                if(attempts>=3 && (rate||0) < 90) return "❌ 三次未通过，进入新人评估";
                 return "⏳ 进行中";
             }
-            if(stageId===4){
-                if(this.stageProgress.returnFlag) return "🔁 已退回";
+            if(stageId===5){
+                var a=this.stageProgress.stage6||{}; var tools=a.tools||{};
+                var n=0; if(a.businessExamPassed)n++; if(a.practicalDocs)n++; if(a.accuracy)n++; if(a.appeal)n++; if(["split","warning","kb","yxt","dashboard"].every(function(k){return !!tools[k];}))n++;
+                return '📋 已通过 '+n+'/5 项';
+            }
+            if(stageId===6){
                 if(this.stageProgress.graduatedFormal) return "✅ 已完成";
-                return `📊 第${this.stageProgress.formalWeek}周考核`;
+                var ev=this.stageProgress.formalEval||{};
+                if(ev.C) return "📦 已评估";
+                if(ev.B) return "📊 延长期考核";
+                if(this.stageProgress.formalRisk) return "⚠️ 风险帮扶中";
+                return `📊 第${this.stageProgress.formalWeek||1}周考核`;
             }
             return "⏳ 进行中";
         }
-        checkAllStagesComplete(){ return STAGES_DETAIL[0].checkCompletion(this) && STAGES_DETAIL[1].checkCompletion(this) && STAGES_DETAIL[2].checkCompletion(this) && STAGES_DETAIL[3].checkCompletion(this) && this.stageProgress.graduatedFormal; }
-        manualArchiveToGraduation() { if(!this.graduatedToArchive){ this.graduatedToArchive=true; this.graduatedDate=new Date().toISOString().slice(0,10); return true; } return false; }
-        extendWeeks(weeks){ let newMax = (this.stageProgress.maxWeek || 6) + weeks; if (newMax > 7) { alert('最多7周'); return false; } this.stageProgress.maxWeek = newMax; for(let i=1;i<=this.stageProgress.maxWeek;i++){ if(this.stageProgress.weeklyEff[i] === undefined) this.stageProgress.weeklyEff[i] = null; if(this.stageProgress.weeklyMis[i] === undefined) this.stageProgress.weeklyMis[i] = null; } return true; }
-        reduceWeeks(weeks){ let newMax = Math.max(1, (this.stageProgress.maxWeek || 6) - weeks); if(newMax >= this.stageProgress.formalWeek){ this.stageProgress.maxWeek = newMax; return true; } return false; }
+        checkAllStagesComplete(){ return STAGES_DETAIL.every(st=>st.checkCompletion(this)); }
+        manualArchiveToGraduation() { if(!this.graduatedToArchive){ this.graduatedToArchive=true; this.graduatedDate=new Date().toISOString().slice(0,10); this.stageProgress.graduatedFormal=true; return true; } return false; }
+        extendWeeks(weeks){ let newMax = (this.stageProgress.maxWeek || 4) + weeks; if (newMax > 7) { alert('最多7周'); return false; } this.stageProgress.maxWeek = newMax; for(let i=1;i<=this.stageProgress.maxWeek;i++){ if(this.stageProgress.weeklyEff[i] === undefined) this.stageProgress.weeklyEff[i] = null; if(this.stageProgress.weeklyMis[i] === undefined) this.stageProgress.weeklyMis[i] = null; if(this.stageProgress.weeklyAttendance[i] === undefined) this.stageProgress.weeklyAttendance[i] = null; if(this.stageProgress.weeklyVolume[i] === undefined) this.stageProgress.weeklyVolume[i] = null; } return true; }
+        reduceWeeks(weeks){ let newMax = Math.max(1, (this.stageProgress.maxWeek || 4) - weeks); if(newMax >= this.stageProgress.formalWeek){ this.stageProgress.maxWeek = newMax; return true; } return false; }
     }
 
     let students=[],nextId=400,currentCity="all",currentNav=null,currentPanoramaStudentId=null;
 
-    function tryAdvanceStudent(s){
-        let cur=s.stage;
-        const _oldStage = s.stage;
-        if(cur===0 && STAGES_DETAIL[0].checkCompletion(s)) s.stage=1;
-        else if(cur===1 && STAGES_DETAIL[1].checkCompletion(s)){ s.stage=2; s.stageProgress.fullCheckAttempts=0; s.stageProgress.fullCheckPassed=false; s.stageProgress.fullCheckScores=[]; s.returnReason=null; }
-        else if(cur===2 && STAGES_DETAIL[2].checkCompletion(s)){ s.stage=3; s.stageProgress.mockAttempts=0; s.stageProgress.mockPassed=false; s.stageProgress.mockScores=[]; }
-        else if(cur===3 && STAGES_DETAIL[3].checkCompletion(s)){ s.stage=4; s.stageProgress.formalWeek=1; s.stageProgress.currentEfficiency=0; s.stageProgress.currentMistakes=0; s.stageProgress.consecutiveFailWeeks=0; s.stageProgress.returnFlag=false; s.returnReason=null; }
-        if(s.stage===4 && !s.stageProgress.graduatedFormal){
-            const wk=s.stageProgress.formalWeek;
-            const maxWeek = s.stageProgress.maxWeek || 6;
-            if(wk<=3 && s.stageProgress.consecutiveFailWeeks>=2 && s.stageProgress.returnFlag){ s.stage=3; s.stageStartDate=new Date().toISOString().slice(0,10); s.stageProgress.mockPassed=false; s.stageProgress.fullCheckPassed=true; s.stageProgress.consecutiveFailWeeks=0; s.stageProgress.formalWeek=1; s.stageProgress.currentEfficiency=0; s.stageProgress.currentMistakes=0; return; }
-            if(wk >= maxWeek && s.stageProgress.currentEfficiency>=WEEK_TARGETS[maxWeek-1]?.minEff && s.stageProgress.currentMistakes<=WEEK_TARGETS[maxWeek-1]?.maxError) s.stageProgress.graduatedFormal=true;
-            else if(wk < maxWeek && s.stageProgress.currentEfficiency>=WEEK_TARGETS[wk-1]?.minEff && s.stageProgress.currentMistakes<=WEEK_TARGETS[wk-1]?.maxError && wk < maxWeek) { s.stageProgress.formalWeek++; s.stageProgress.currentEfficiency=null; s.stageProgress.currentMistakes=null; }
+    // 手动推进：阶段 1–5 由页面底部按钮调用；阶段 6 的 5 项全过时自动调用
+    function advanceStudentStage(s, force){
+        if(!s || s.stage>=6) return false;
+        if(!force && !STAGES_DETAIL[s.stage].checkCompletion(s)) return false;
+        s.stage += 1;
+        s.stageStartDate = new Date().toISOString().slice(0,10);
+        if(s.stage===3){
+            s.stageProgress.fullCheckAttempts=0;
+            s.stageProgress.fullCheckPassed=false;
+            s.stageProgress.fullCheckScores=[];
+            s.stageProgress.fullCheckFiles=[null,null,null];
+            s.returnReason=null;
         }
-        if (s.stage !== _oldStage) s.stageStartDate = new Date().toISOString().slice(0,10);
-        if(s.checkAllStagesComplete() && !s.graduatedToArchive){ s.graduatedToArchive=true; s.graduatedDate=new Date().toISOString().slice(0,10); }
+        if(s.stage===4){
+            s.stageProgress.mockAttempts=0;
+            s.stageProgress.mockPassed=false;
+            s.stageProgress.mockScores=[];
+            s.stageProgress.mockFiles=[null,null,null];
+        }
+        if(s.stage===6){
+            s.stageProgress.formalWeek=1;
+            s.stageProgress.maxWeek=4;
+            s.stageProgress.currentEfficiency=null;
+            s.stageProgress.currentMistakes=null;
+            s.stageProgress.currentAttendance=null;
+            s.stageProgress.consecutiveFailWeeks=0;
+            s.stageProgress.returnFlag=false;
+            s.stageProgress.returnReason=null;
+            s.stageProgress.formalEval={A:null,B:null,C:null};
+            s.stageProgress.formalExtend=0;
+            s.stageProgress.formalRisk=false;
+            s.stageProgress.week1Manual=false;
+        }
+        return true;
+    }
+    // 兼容旧调用：只有阶段六（5 项复核-品控）全过时自动进正式判责；其他阶段必须手动点按钮
+    function tryAdvanceStudent(s){
+        if(s && s.stage===5 && STAGES_DETAIL[5].checkCompletion(s)) return advanceStudentStage(s);
+        return false;
+    }
+
+    // 2026-12-04：只迁移「现在在培」的老学员；已进档案馆的保持原 5 阶段显示
+    function migrateStudentSop7(s){
+        if(!s) return s;
+        var sp=s.stageProgress;
+        if(!sp) { s.stageVersion=7; return s; }
+        if(s.stageVersion===7) return s;
+        if(s.graduatedToArchive){ s.stageVersion=5; return s; }
+        if(s.stageVersion && s.stageVersion!==5 && s.stageVersion!==7){ s.stageVersion=5; return s; }
+        // 补齐新字段
+        if(!sp.stage1) sp.stage1={ status:{}, pass:{} };
+        if(!sp.stage1.status) sp.stage1.status={};
+        if(!sp.stage1.pass) sp.stage1.pass={};
+        var _s1keys=["culture","materials","team","expectation","safetyOps","safetyGroup"];
+        _s1keys.forEach(function(k){ if(sp.stage1.status[k]===undefined) sp.stage1.status[k]=false; if(sp.stage1.pass[k]===undefined) sp.stage1.pass[k]=false; });
+        if(!sp.stage2) sp.stage2={};
+        if(!sp.stage3) sp.stage3={};
+        if(!sp.stage6) sp.stage6={};
+        if(!sp.uploads) sp.uploads={};
+        if(!sp.choiceSet) sp.choiceSet={};
+        if(!sp.formalEval) sp.formalEval={A:null,B:null,C:null};
+        if(sp.formalExtend===undefined) sp.formalExtend=0;
+        if(sp.formalRisk===undefined) sp.formalRisk=false;
+        if(!sp.leaderCardSent) sp.leaderCardSent={};
+        if(!sp.weeklyVolume) sp.weeklyVolume={};
+        if(!sp.weeklyAccuracy) sp.weeklyAccuracy={};
+        if(!sp.weeklySource) sp.weeklySource={};
+        if(!sp.weeklyAttendance) sp.weeklyAttendance={};
+        if(!sp.historicalAttendance) sp.historicalAttendance={};
+
+        var old=Number(s.stage); if(isNaN(old)) old=0; old=Math.max(0,Math.min(4,old));
+        // 阶段一（入职+安全）老学员一律免修
+        _s1keys.forEach(function(k){ sp.stage1.status[k]=true; sp.stage1.pass[k]=true; });
+        sp.uploads["s1_safetyOps"]=sp.uploads["s1_safetyOps"]||{name:"历史迁移（免修）",type:"legacy",legacy:true};
+        sp.uploads["s1_safetyGroup"]=sp.uploads["s1_safetyGroup"]||{name:"历史迁移（免修）",type:"legacy",legacy:true};
+        // 旧理论学习 = 新阶段二之前，阶段二免修
+        if(old>=1){
+            sp.stage2.business=true; sp.stage2.warehouse=true;
+            sp.stage2.mapRate=100; sp.stage2.mapPassed=true;
+            sp.stage2.onlineScore=Math.max(90,sp.onlineScore||0); sp.stage2.onlinePassed=true;
+            sp.stage2.practicalScore=Math.max(90,sp.practicalScore||0); sp.stage2.practicalPassed=true;
+        }
+        // 旧师傅带教 = 新阶段三之前，阶段三免修
+        if(old>=2){
+            sp.stage3.responsibility=true; sp.stage3.orderType=true;
+            sp.stage3.examScore=Math.max(85,sp.stage3.examScore||0); sp.stage3.examPassed=true;
+            sp.stage3.appeal=true; sp.stage3.shadow=true; sp.stage3.repeat=true;
+            sp.stage3.cases=true; sp.stage3.qa=true; sp.stage3.review=true;
+        }
+        // 旧实操全检 = 新阶段四之前
+        if(old>=3) sp.fullCheckPassed=true;
+        // 旧模拟判责 = 新阶段五之前
+        if(old>=4){
+            sp.mockPassed=true;
+            sp.stage6={ businessExamScore:85,businessExamPassed:true,businessExamPushStatus:"legacy",businessExamCode:"",businessExamAttempts:1,businessExamRegenCount:0,practicalDocs:true,accuracy:true,tools:{split:true,warning:true,kb:true,yxt:true,dashboard:true},appeal:true,evalShown:true };
+            sp.formalWeek=Math.min(4,Math.max(1,Number(sp.formalWeek)||1));
+            sp.maxWeek=4;
+            for(var wi=1;wi<=7;wi++){
+                var _att=Number((sp.weeklyAttendance&&sp.weeklyAttendance[wi])||0);
+                var _eff=sp.weeklyEff&&sp.weeklyEff[wi];
+                if((sp.weeklyVolume[wi]===undefined||sp.weeklyVolume[wi]===null) && _eff!==undefined && _eff!==null && _att>0){
+                    sp.weeklyVolume[wi]=Math.round(Number(_eff)*_att);
+                }
+            }
+        }
+        if(old===0){
+            s.stage=1;
+            sp.stage2.mapRate=Number(sp.theoryPercent)||0;
+            sp.stage2.mapPassed=!!sp.theoryPassed;
+            sp.stage2.onlineScore=Number(sp.onlineScore)||0;
+            sp.stage2.onlinePassed=!!sp.onlinePassed;
+            sp.stage2.practicalScore=Number(sp.practicalScore)||0;
+            sp.stage2.practicalPassed=!!sp.practicalPassed;
+        } else if(old===1){
+            s.stage=2;
+            sp.stage3.responsibility=!!sp.responsibility;
+            sp.stage3.examPassed=!!sp.judgment;
+            sp.stage3.examScore=sp.judgment?85:0;
+            sp.stage3.orderType=!!sp.mentorComplete;
+            sp.stage3.appeal=!!sp.mentorComplete;
+            sp.stage3.shadow=!!sp.mentorComplete;
+            sp.stage3.repeat=!!sp.mentorComplete;
+            sp.stage3.cases=!!sp.mentorComplete;
+            sp.stage3.qa=!!sp.mentorComplete;
+            sp.stage3.review=!!sp.mentorComplete;
+        } else if(old===2){
+            s.stage=3;
+        } else if(old===3){
+            s.stage=4;
+        } else {
+            s.stage=6;
+        }
+        s.stageVersion=7;
+        return s;
     }
 
     function getFilteredStudents(){ return currentCity==="all"?students:students.filter(s=>s.site===currentCity); }
@@ -2370,330 +2601,868 @@
         return "继续努力";
     }
 
-    function showStageDetailModal(student, stageId, isReadOnly=false){
-        const stage=STAGES_DETAIL[stageId];
-        if(!stage)return;
-        let tableHtml='<table class="stage-detail-table"><thead><tr>' + stage.tableHeaders.map(h=>`<th>${h}</th>`).join('') + '</thead><tbody>';
-        if(stageId===2 || stageId===3){
-            const scores = stageId===2 ? student.stageProgress.fullCheckScores : student.stageProgress.mockScores;
-            const files = stageId===2 ? student.stageProgress.fullCheckFiles : student.stageProgress.mockFiles;
-            const templateUrl = stageId===2 ? 'https://zhuanspirit.feishu.cn/file/K6TgbBUA9ou1tzxvUKuc2sNRnvd' : 'https://zhuanspirit.feishu.cn/file/GaPkb88oEoF83sx3D3Cc69nUndg';
-            for(let i=0;i<3;i++){
-                const scoreValue = i < scores.length ? scores[i] : '';
-                const isPassed = i < scores.length ? scores[i] >= 90 : false;
-                const fileData = files && files[i];
-                tableHtml+=`<tr><td style="text-align:center;">第${i+1}次</div><td>${stageId===2?'全检考试':'模拟判责'}<td><a href="${templateUrl}" target="_blank" style="color:#2a5298;text-decoration:underline;">📄 打开模板</a></div><td>≥90%</div>
-                        <td>${isReadOnly?(scoreValue?scoreValue+'%':'未考试'):`<input type="number" class="attempt-score" data-attempt="${i}" value="${scoreValue}" step="1" min="0" max="100" placeholder="0" style="width:70px;"> %`}</div>
-                    <td class="pass-cell">${isPassed?'<span class="pass-badge">通过</span>':(scoreValue?'<span class="fail-badge">未通过</span>':'<span class="null-badge">未考试</span>')}</div>
-                        <td>${isReadOnly?(fileData?`<span class="file-link" onclick="${fileData.type==='link'?`window.open('${escapeJsInAttr(fileData.url)}','_blank')`: `window.downloadStoredFile(${student.id},${stageId},${i})`}">${fileData.type==='link'?'🔗':'📎'} ${escapeHtml(fileData.name)}</span>`:'无附件'):
-                        `<div class="file-upload-row"><input type="file" class="file-upload-input" data-attempt="${i}" accept=".pdf,.jpg,.png,.docx" style="display:none"><button class="upload-small" data-attempt="${i}">📤 上传</button><span class="file-name-display" data-attempt="${i}" style="font-size:0.65rem;">${fileData?escapeHtml(fileData.name):''}</span>${fileData?(fileData.type==='link'?`<span class="file-link" onclick="window.open('${escapeJsInAttr(fileData.url)}','_blank')">🔗 打开</span>`:`<span class="file-link" onclick="window.downloadStoredFile(${student.id},${stageId},${i})">📥 下载</span>`)+`<span class="delete-file" onclick="window.deleteAttachment(${student.id},${stageId},${i})">🗑️ 删除</span>`:''}
-                            <input type="text" class="link-input" data-attempt="${i}" placeholder="粘贴网页链接..." style="width:180px;padding:3px 8px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.7rem;">
-                            <button class="save-link-btn" data-attempt="${i}" style="background:#e8f5e9;border:1px solid #66bb6a;padding:3px 10px;border-radius:16px;cursor:pointer;font-size:0.65rem;white-space:nowrap;">🔗 保存链接</button></div>`}</div>
-                  </tr>`;
-            }
-        } else if(stageId===4){
-            const rows=stage.getRows(student);
-            let prevAcc = null;
-            rows.forEach((row, rowIdx)=>{
-                let naText = row.isCurrent ? '进行中' : '';
-                let attDisplay=(row.attValue===null||row.attValue===undefined)?naText:row.attValue;
-                let effDisplay=(row.effValue===null||row.effValue===undefined)?naText:row.effValue;
-                let misDisplay=(row.misValue===null||row.misValue===undefined)?naText:row.misValue;
-                var bg = row.status==='pass'?'background:#e6f7e6;':(row.status==='current'?'background:#fffbe6;':'');
-                var statusText = row.status==='pass'?'✅达标':(row.status==='current'?'🔄进行中':(row.status==='future'?'':'❌未达标'));
-                // 准确率及趋势
-                let accDisplay = (row.accuracy !== null && row.accuracy !== undefined) ? row.accuracy + '%' : naText;
-                let trend = '';
-                if (!row.isCurrent && row.accuracy !== null && prevAcc !== null && prevAcc !== undefined && row.accuracy !== prevAcc) {
-                    let diff = Math.round((row.accuracy - prevAcc) * 10) / 10;
-                    let up = row.accuracy > prevAcc;
-                    let sign = up ? '+' : '';
-                    let color = up ? '#27ae60' : '#c0392b';
-                    trend = ` <span style="color:${color};font-size:0.7rem;">${up ? '↑' : '↓'}${sign}${diff}%</span>`;
-                }
-                prevAcc = row.accuracy;
-                tableHtml+=`<tr style="${bg}"><td style="text-align:center;">第${row.week}周</div><td>${row.standardEff}</div><td>${row.standardErr}</div>
-                        <td>${isReadOnly?attDisplay:`<input type="number" class="edit-att" data-week="${row.week}" value="${row.attValue!==null?row.attValue:''}" placeholder="${naText}" style="width:50px;" step="0.5" min="0" max="7">`}</div>
-                        <td>${isReadOnly?effDisplay:`<input type="number" class="edit-eff" data-week="${row.week}" value="${row.effValue!==null?row.effValue:''}" placeholder="${naText}" style="width:70px;">`}</div>
-                        <td>${isReadOnly?misDisplay:`<input type="number" class="edit-mis" data-week="${row.week}" value="${row.misValue!==null?row.misValue:''}" placeholder="${naText}" style="width:70px;">`}</div>
-                        <td><div style="display:flex;justify-content:space-between;align-items:center;"><span>${accDisplay}</span>${trend}</div></td>
-                        <td>${statusText}</div>
-                  <tr>`;
-            });
-            if(!isReadOnly && student.stage===4 && !student.stageProgress.graduatedFormal){
-                tableHtml+=`<tr><td colspan="8" style="text-align:center;"><div class="action-group"><button id="advanceWeekBtn" class="small-outline" style="background:#27ae60;color:white;">▶️ 推进到下一周</button><button id="extendWeekBtn" class="small-outline">⏰ 延长(+1周)</button><button id="reduceWeekBtn" class="small-outline">📉 减少(-1周)</button><button id="manualArchiveBtn" class="small-outline" style="background:#2a5298;color:white;">📦 手动归档</button></div> </div></tr>`;
-            }
-            if(!isReadOnly && student.stageProgress.returnFlag && student.stage<4){
-                tableHtml+=`<tr><td colspan="8" style="text-align:center;"><div class="action-group"><button id="cancelReturnBtn" class="small-outline" style="background:#c0392b;color:white;">🔓 取消退回（恢复至正式判责）</button></div></tr>`;
-            }
-        } else {
-            const rows=stage.getRows(student);
-            rows.forEach(row=>{
-                const docHtml = row.doc ? `<td>${row.doc.url?`<a href="${row.doc.url}" target="_blank" style="color:#2a5298;text-decoration:underline;">${row.doc.label}</a>`:row.doc.label}</div>` : '';
-                if(isReadOnly){
-                    let valueDisplay = row.passed ? (row.value + (row.unit||'')) : (row.value===0||row.value==="未进行"?'未进行':(row.value + (row.unit||'')));
-                    tableHtml+=`<tr><td style="text-align:center;">${row.item}</div>${docHtml}<td>${row.standard}</div><td>${valueDisplay}</div><td>${row.passed?'<span class="pass-badge">通过</span>':'<span class="fail-badge">未通过</span>'}</div></tr>`;
-                } else {
-                    let inputHtml = (stageId<=1) ? `<select class="edit-value" data-key="${row.key}"><option value="true" ${row.passed?'selected':''}>通过/已完成</option><option value="false" ${!row.passed?'selected':''}>未通过/未开始</option></select>` :
-                        `<input type="number" class="edit-value" data-key="${row.key}" value="${row.value}" step="1" min="0" max="100" placeholder="0" style="width:70px;"> <span>${row.unit||''}</span>`;
-                    tableHtml+=`<tr><td style="text-align:center;">${row.item}</div>${docHtml}<td>${row.standard}</div><td>${inputHtml}</div><td>${row.passed?'<span class="pass-badge">通过</span>':'<span class="fail-badge">未通过</span>'}</div></tr>`;
-                }
-            });
+    function _sopDocHtml(doc) {
+        if (!doc) return '';
+        if (doc.url) return '<a href="' + escapeHtml(doc.url) + '" target="_blank" style="color:#2a5298;text-decoration:underline;">' + escapeHtml(doc.label || '打开文档') + '</a>';
+        return escapeHtml(doc.label || '');
+    }
+    function _sopBadge(passed) {
+        return passed ? '<span class="pass-badge">通过</span>' : '<span class="fail-badge">未通过</span>';
+    }
+    function _sopCheck(path, checked, ro) {
+        return '<input type="checkbox" data-sp="' + path + '" ' + (checked ? 'checked' : '') + (ro ? ' disabled' : '') + ' style="width:18px;height:18px;cursor:pointer;">';
+    }
+    function _sopChoiceStyle(tone, value, active) {
+        if (!active) return 'background:#fff;color:#94a3b8;border-color:#e2e8f0;';
+        if (tone === 'status') return 'background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;font-weight:700;';
+        if (String(value) === 'true') return 'background:#ecfdf5;color:#047857;border-color:#a7f3d0;font-weight:700;';
+        return 'background:#fef2f2;color:#b91c1c;border-color:#fecaca;font-weight:700;';
+    }
+    function _sopChoice(path, current, options, ro, tone, isSet) {
+        if (tone === 'status') current = (current === true || current === 'done') ? 'done' : (current === 'doing' ? 'doing' : '');
+        var cur = String(current);
+        if (isSet === undefined) isSet = true;
+        var base = 'display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.67rem;line-height:1.3;border:1px solid;';
+        return '<span class="sop-choice-group" style="display:inline-flex;gap:4px;">' + options.map(function(o){
+            var active = isSet && String(o.v) === cur;
+            return '<button type="button" class="sop-choice" title="双击取消选择" data-sp="' + path + '" data-value="' + o.v + '" data-tone="' + (tone || 'pass') + '" ' + (ro ? 'disabled' : '') + ' style="' + base + _sopChoiceStyle(tone || 'pass', o.v, active) + '">' + o.l + '</button>';
+        }).join('') + '</span>';
+    }
+    function _sopNum(path, value, ro, extra) {
+        var spAttr = path ? ' data-sp="' + path + '"' : '';
+        return '<input type="number"' + spAttr + ' value="' + (value === undefined || value === null ? '' : value) + '" ' + (ro ? 'disabled' : '') + ' style="width:76px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:8px;text-align:center;" ' + (extra || '') + '>';
+    }
+    function _sopSetPath(obj, path, val) {
+        var parts = String(path).split('.');
+        var cur = obj;
+        for (var i = 0; i < parts.length - 1; i++) {
+            var k = parts[i];
+            if (cur[k] === undefined || cur[k] === null) cur[k] = /^\d+$/.test(parts[i + 1]) ? [] : {};
+            cur = cur[k];
         }
-        tableHtml+=`</tbody></table>`;
-        
-        const issues = generateStageIssues(student, stageId);
-        const suggestions = generateStageSuggestions(student, stageId);
-        
-        const modalId = 'stageModal_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
-        const modalHtml=`<div class="modal-overlay" id="${modalId}"><div class="modal-container"><div class="modal-header"><span>📋 ${stage.name} · ${student.name} (${student.site})${isReadOnly?' · 档案查看':''}</span><div style="display:flex;gap:8px;"><button class="modal-close-btn">✕</button></div></div><div class="modal-body"><div class="rule-hint"><span>📌 考评标准：${stage.standards}</span></div><div class="rule-hint"><span>🔄 退回机制：${stage.returnRule}</span></div>${buildDeadlineHint(student, stageId)}${tableHtml}<div class="advice-split"><div class="advice-box"><label>⚠️ 问题点${isReadOnly?'':'（可编辑）'}</label><textarea id="issuesTextarea" rows="2"${isReadOnly?' readonly':''}>${issues}</textarea></div><div class="advice-box"><label>💡 改善建议${isReadOnly?'':'（可编辑）'}</label><textarea id="suggestionsTextarea" rows="2"${isReadOnly?' readonly':''}>${suggestions}</textarea></div></div>${!isReadOnly?`<div style="margin-top:12px; text-align:right;"><button id="saveModalBtn" class="primary">💾 保存修改</button></div>`:''}</div></div></div>`;
-        document.body.insertAdjacentHTML('beforeend',modalHtml);
-        const modalElement = document.getElementById(modalId);
-        modalElement.querySelector('.modal-close-btn').onclick = () => modalElement.remove();
-        
-        if(!isReadOnly && (stageId===2||stageId===3)){
-            const uploadBtns = modalElement.querySelectorAll('.upload-small');
-            uploadBtns.forEach(btn=>{ const attemptIdx = parseInt(btn.dataset.attempt); const fileInput = modalElement.querySelector(`.file-upload-input[data-attempt="${attemptIdx}"]`); if(fileInput){ fileInput.onchange = function(e){ if(e.target.files.length>0){ const file = e.target.files[0]; const reader = new FileReader(); reader.onload = function(ev){ const fileObj = {name:file.name, data:ev.target.result, type:'file'}; if(stageId===2) student.stageProgress.fullCheckFiles[attemptIdx] = fileObj; else student.stageProgress.mockFiles[attemptIdx] = fileObj; saveToLocal(); modalElement.remove(); showStageDetailModal(student, stageId, isReadOnly); }; reader.readAsDataURL(file); } }; btn.onclick = function(){ fileInput.click(); }; } });
-            // 保存链接
-            const linkBtns = modalElement.querySelectorAll('.save-link-btn');
-            linkBtns.forEach(btn=>{ const attemptIdx = parseInt(btn.dataset.attempt); btn.onclick = function(){ const inp = modalElement.querySelector(`.link-input[data-attempt="${attemptIdx}"]`); if(inp){ const url = inp.value.trim(); if(!url){alert('请输入网页链接');return;} if(!url.startsWith('http://')&&!url.startsWith('https://')){alert('链接必须以 http:// 或 https:// 开头');return;} const fileObj = {name:url.length>30?url.substring(0,30)+'…':url, url:url, type:'link'}; if(stageId===2) student.stageProgress.fullCheckFiles[attemptIdx] = fileObj; else student.stageProgress.mockFiles[attemptIdx] = fileObj; saveToLocal(); modalElement.remove(); showStageDetailModal(student, stageId, isReadOnly); } }; });        }
-        window.downloadStoredFile = function(sid,sidStage,attempt){ const stu = students.find(s=>s.id===sid); if(stu){ const fileData = sidStage===2 ? stu.stageProgress.fullCheckFiles[attempt] : stu.stageProgress.mockFiles[attempt]; if(fileData && fileData.data) downloadFile(fileData.data, fileData.name); else alert("没有已上传的文件"); } };
-        window.deleteAttachment = function(sid,sidStage,attempt){ verifyAdminPassword(()=>{ const stu = students.find(s=>s.id===sid); if(stu){ if(sidStage===2) stu.stageProgress.fullCheckFiles[attempt] = null; else stu.stageProgress.mockFiles[attempt] = null; saveToLocal(); modalElement.remove(); showStageDetailModal(stu, sidStage, isReadOnly); alert("附件已删除"); } }); };
-        
-        if(!isReadOnly && stageId===4 && student.stage===4 && !student.stageProgress.graduatedFormal){
-            const advanceBtn = modalElement.querySelector('#advanceWeekBtn');
-            if(advanceBtn) advanceBtn.onclick = async () => {
-                if(student.stageProgress.formalWeek >= student.stageProgress.maxWeek){
-                    alert('已是最后一周，无法推进'); return;
-                }
-                // 保存当前周数据到历史记录
-                var wk = student.stageProgress.formalWeek;
-                student.stageProgress.historicalEff = student.stageProgress.historicalEff || {};
-                student.stageProgress.historicalMis = student.stageProgress.historicalMis || {};
-                student.stageProgress.historicalAttendance = student.stageProgress.historicalAttendance || {};
-                student.stageProgress.historicalEff[wk] = student.stageProgress.currentEfficiency ?? student.stageProgress.weeklyEff?.[wk] ?? 0;
-                student.stageProgress.historicalMis[wk] = student.stageProgress.currentMistakes ?? student.stageProgress.weeklyMis?.[wk] ?? 0;
-                student.stageProgress.historicalAttendance[wk] = student.stageProgress.currentAttendance ?? student.stageProgress.weeklyAttendance?.[wk] ?? 0;
-                student.stageProgress.weeklyEff[wk] = student.stageProgress.historicalEff[wk];
-                student.stageProgress.weeklyMis[wk] = student.stageProgress.historicalMis[wk];
-                student.stageProgress.weeklyAttendance = student.stageProgress.weeklyAttendance || {};
-                student.stageProgress.weeklyAttendance[wk] = student.stageProgress.historicalAttendance[wk];
-                // 判定当前周是否达标
-                var t = WEEK_TARGETS[Math.min(wk-1, WEEK_TARGETS.length-1)];
-                var met = (student.stageProgress.historicalEff[wk] >= t.minEff && student.stageProgress.historicalMis[wk] <= t.maxError);
-                // 重新计算连续未达标周数（仅看已完成的历史周）
-                var cfw = 0;
-                for (var ci = wk; ci >= 1; ci--) {
-                    var tt = WEEK_TARGETS[Math.min(ci-1, WEEK_TARGETS.length-1)];
-                    var heff = student.stageProgress.historicalEff[ci] ?? student.stageProgress.weeklyEff?.[ci] ?? 0;
-                    var hmis = student.stageProgress.historicalMis[ci] ?? student.stageProgress.weeklyMis?.[ci] ?? 0;
-                    if (heff >= tt.minEff && hmis <= tt.maxError) break;
-                    cfw++;
-                }
-                student.stageProgress.consecutiveFailWeeks = cfw;
-                // 前三周内连续两周未达标时弹窗确认
-                if (cfw >= 2 && wk <= 3) {
-                    modalElement.remove();
-                    var confirmed = await showConfirm('⚠️ 已连续' + cfw + '周未达标，确定要退回模拟判责阶段吗？\n\n点击「确定」退回，点击「取消」继续推进。', '⚠️', true);
-                    if (confirmed) {
-                        student.stage = 3;
-                        student.stageProgress.returnFlag = true;
-                        student.stageProgress.returnReason = '连续' + cfw + '周未达标，退回模拟判责';
-                        student.stageProgress.mockPassed = false;
-                        student.stageProgress.consecutiveFailWeeks = 0;
-                        student.stageProgress.formalWeek = 1;
-                        student.stageProgress.currentEfficiency = 0;
-                        student.stageProgress.currentMistakes = 0;
-                        saveToLocal();
-                        renderFrontend();
-                        return;
-                    }
-                    // 取消退回，保留计数继续推进
-                }
-                // 推进
-                student.stageProgress.formalWeek++;
-                student.stageProgress.currentEfficiency = null;
-                student.stageProgress.currentMistakes = null;
-                student.stageProgress.currentAttendance = null;
-                saveToLocal();
-                modalElement.remove();
-                renderFrontend();
-            };
-            const extendBtn = modalElement.querySelector('#extendWeekBtn');
-            if(extendBtn) extendBtn.onclick = () => { student.extendWeeks(1); saveToLocal(); modalElement.remove(); renderFrontend(); };
-            const reduceBtn = modalElement.querySelector('#reduceWeekBtn');
-            if(reduceBtn) reduceBtn.onclick = () => { 
-                if(student.reduceWeeks(1)){ saveToLocal(); modalElement.remove(); renderFrontend(); } 
-                else { alert("无法减少：已达到最小周数或当前考核周数大于减少后的总周数"); } 
-            };
-            const archiveBtn = modalElement.querySelector('#manualArchiveBtn');
-            if(archiveBtn) archiveBtn.onclick = async () => {
-                if(await showConfirm("是否将此学员信息归档？", '📦')){
-                    if(student.manualArchiveToGraduation()){ saveToLocal(); logAdminAction('学员管理', '归档学员', student.name + '（ID ' + student.id + '）→ 档案馆'); modalElement.remove(); renderFrontend(); alert(`学员 "${student.name}" 已手动归档到档案馆`); }
-                    else { alert("归档失败"); }
-                }
-            };
-            const cancelBtn = modalElement.querySelector('#cancelReturnBtn');
-            if(cancelBtn) cancelBtn.onclick = async () => {
-                if(await showConfirm("确定取消退回？学员将恢复到正式判责阶段", '🔓')){
-                    student.stageProgress.returnFlag = false;
-                    student.stageProgress.consecutiveFailWeeks = 0;
-                    student.returnReason = null;
-                    student.stage = 4;
+        cur[parts[parts.length - 1]] = val;
+    }
+    function _sopUploadCell(student, key, ro) {
+        var up = student.stageProgress.uploads && student.stageProgress.uploads[key];
+        if (up) {
+            var name = escapeHtml(up.name || '记录');
+            var link = up.url ? '<a href="' + escapeHtml(up.url) + '" target="_blank" style="color:#2a5298;text-decoration:underline;">' + name + '</a>' : name;
+            return '<span style="font-size:0.7rem;">' + link + '</span> ' + (ro ? '' : '<button type="button" class="small-outline" data-act="del-upload" data-key="' + key + '" style="padding:2px 7px;font-size:0.65rem;">删除</button>');
+        }
+        if (ro) return '—';
+        return '<button type="button" class="small-outline" data-act="upload" data-key="' + key + '" style="padding:2px 7px;font-size:0.65rem;">上传</button><input type="file" data-upload-key="' + key + '" accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx" style="display:none;"><button type="button" class="small-outline" data-act="link" data-key="' + key + '" style="padding:2px 7px;font-size:0.65rem;margin-left:3px;">链接</button>';
+    }
+    function _sopStage1MissingUploads(student) {
+        var up = (student && student.stageProgress && student.stageProgress.uploads) || {};
+        var out = [];
+        if (!up.s1_safetyOps) out.push('安全操作规范');
+        if (!up.s1_safetyGroup) out.push('复核组安全规范');
+        return out;
+    }
+    function _sopAdvanceButton(student, stageId, ro, force) {
+        if (ro) return '';
+        return '<div style="margin-top:14px;text-align:right;"><button type="button" class="primary" data-act="advance" data-force="' + (force ? '1' : '0') + '" style="padding:8px 18px;border-radius:20px;">进入下一阶段</button></div>';
+    }
+    function _sopFailedLine(student, stageId) {
+        var stage = STAGES_DETAIL[stageId];
+        var rows = stage && stage.getRows ? stage.getRows(student) : [];
+        var failed = rows.filter(function(r){ return !r.passed; });
+        var missing = stageId === 0 ? _sopStage1MissingUploads(student) : [];
+        if (!failed.length && !missing.length) return '';
+        var lines = [];
+        if (missing.length) lines.push('必传记录未上传：' + missing.join('、'));
+        if (failed.length) lines.push('未通过项：' + failed.map(function(r){ return escapeHtml(r.item || ('第' + r.week + '周')); }).join('、'));
+        return '<div class="rule-hint" style="background:#fff7ed;border-color:#fed7aa;"><span>⚠️ ' + lines.join('<br>') + '</span></div>';
+    }
+    function _sopAttemptRisk(student, stageId, attemptNo, score) {
+        var sp = student.stageProgress;
+        if (!sp.attemptRiskSent) sp.attemptRiskSent = {};
+        var key = stageId + '_' + attemptNo;
+        if (sp.attemptRiskSent[key]) return;
+        var qcMap = { '成都': '徐行', '青岛': '孙伟', '深圳': '孙俊', '郑州': '张振珀' };
+        var leaderMap = { '成都': '唐洲', '青岛': '李玥', '深圳': '陈佳鹏', '郑州': '张振珀' };
+        var emails = getPersonnelEmails() || {};
+        var qcEmail = emails[qcMap[student.site] || ''] || '';
+        var leaderEmail = emails[leaderMap[student.site] || ''] || '';
+        var stageName = stageId === 3 ? '全检实操' : '模拟判责';
+        var card = {
+            config: { wide_screen_mode: true },
+            header: { title: { tag: 'plain_text', content: '⚠️ 新人' + stageName + '第' + attemptNo + '次未达标' }, template: 'red' },
+            elements: [{ tag: 'div', text: { tag: 'lark_md', content: '**' + student.name + '**（' + student.site + '）\n第' + attemptNo + '次' + stageName + '：' + score + '%（标准 ≥90%）\n已标记风险，请安排帮扶/补练。' } }]
+        };
+        var ps = [];
+        if (qcEmail) ps.push(sendFeishuCard(qcEmail, card).catch(function(e){ console.warn('品控卡片失败：' + e.message); }));
+        if (leaderEmail) ps.push(sendFeishuCard(leaderEmail, card).catch(function(e){ console.warn('组长卡片失败：' + e.message); }));
+        if (!ps.length) return;
+        Promise.all(ps).then(function(){
+            sp.attemptRiskSent[key] = new Date().toISOString();
+            saveToLocal();
+        });
+    }
+    function _sopFullEvalAction(student, stageId, round, decision) {
+        var sp = student.stageProgress;
+        var rec = { round: round, decision: decision, at: new Date().toISOString() };
+        if (decision === 'pass') {
+            if (stageId === 3) { sp.fullCheckPassed = true; sp.fullCheckEval = rec; }
+            else { sp.mockPassed = true; sp.mockEval = rec; }
+        } else if (decision === 'extend') {
+            if (stageId === 3) { sp.fullCheckExtra = true; sp.fullCheckEval = rec; }
+            else { sp.mockExtra = true; sp.mockEval = rec; }
+        } else if (decision === 'optimize') {
+            if (stageId === 3) sp.fullCheckEval = rec; else sp.mockEval = rec;
+            student.graduatedToArchive = true;
+            student.graduatedDate = new Date().toISOString().slice(0,10);
+            student.archiveStatus = 'optimized';
+            student.archiveReason = '考核不通过，优化处理';
+        }
+        saveToLocal();
+    }
+    function _sopFormalEvalAction(student, gate, decision) {
+        var sp = student.stageProgress;
+        if (!sp.formalEval) sp.formalEval = {A:null,B:null,C:null};
+        var rec = { decision: decision, at: new Date().toISOString(), by: (typeof getCurrentAdminName === 'function' ? getCurrentAdminName() : '') };
+        if (decision === 'pass') {
+            sp.formalEval[gate] = rec;
+            sp.graduatedFormal = true;
+            student.graduatedToArchive = true;
+            student.graduatedDate = new Date().toISOString().slice(0,10);
+            student.archiveStatus = 'graduated';
+        } else if (decision === 'extend') {
+            sp.formalEval[gate] = rec;
+            sp.formalRisk = true;
+            if (!sp.leaderCardSent) sp.leaderCardSent = {};
+            if (gate === 'A') { sp.maxWeek = 6; sp.formalWeek = 5; sp.formalExtend = 1; }
+            else if (gate === 'B') { sp.maxWeek = 7; sp.formalWeek = 7; sp.formalExtend = 2; }
+            var leaderMap = { '成都': '唐洲', '青岛': '李玥', '深圳': '陈佳鹏', '郑州': '张振珀' };
+            var leaderName = leaderMap[student.site] || '';
+            var leaderEmail = (getPersonnelEmails() || {})[leaderName] || '';
+            if (leaderEmail && !sp.leaderCardSent[gate]) {
+                var card = {
+                    config: { wide_screen_mode: true },
+                    header: { title: { tag: 'plain_text', content: '⚠️ 新人正式判责 · 延长考核' }, template: 'orange' },
+                    elements: [{ tag: 'div', text: { tag: 'lark_md', content: '**' + student.name + '**（' + student.site + '）\n新人评估 ' + gate + '：延长考核\n请安排组长帮扶，并关注后续考核。' } }]
+                };
+                sendFeishuCard(leaderEmail, card).then(function(){
+                    sp.leaderCardSent[gate] = new Date().toISOString();
                     saveToLocal();
-                    modalElement.remove();
-                    renderFrontend();
-                }
+                }).catch(function(e){ console.warn('组长卡片发送失败：' + e.message); });
+            }
+        } else if (decision === 'optimize') {
+            sp.formalEval[gate] = rec;
+            sp.graduatedFormal = false;
+            student.graduatedToArchive = true;
+            student.graduatedDate = new Date().toISOString().slice(0,10);
+            student.archiveStatus = 'optimized';
+            student.archiveReason = '考核不通过，优化处理';
+        }
+        saveToLocal();
+    }
+    // ===== 阶段三 / 阶段六 考试（20题手机题库，85分通过，1次补考，重新出卷1次）=====
+    function _sopExamFields(student, stageId) {
+        if (stageId === 2) {
+            var a = student.stageProgress.stage3 || {};
+            return { obj: a, code: 'examCode', status: 'examPushStatus', score: 'examScore', passed: 'examPassed', attempts: 'examAttempts', regen: 'examRegenCount', label: '阶段三 · 判责标准考试' };
+        }
+        var b = student.stageProgress.stage6 || {};
+        return { obj: b, code: 'businessExamCode', status: 'businessExamPushStatus', score: 'businessExamScore', passed: 'businessExamPassed', attempts: 'businessExamAttempts', regen: 'businessExamRegenCount', label: '阶段六 · 业务笔试' };
+    }
+    function _sopExamCanPush(student, stageId) {
+        // 已经在当前阶段，且本阶段排在前面的考核项通过，就允许推送；
+        // 不再重复卡“前面阶段是否全部完成”（强制推进/历史迁移时会被误判为未轮到）
+        if (stageId === 2) {
+            var a = student.stageProgress.stage3 || {};
+            return Number(student.stage) >= 2 &&
+                !!a.responsibility && !!a.orderType && !!a.appeal && !!a.shadow &&
+                !!a.repeat && !!a.cases && !!a.qa && !!a.review;
+        }
+        if (stageId === 5) {
+            return Number(student.stage) >= 5;
+        }
+        return false;
+    }
+    function _sopExamInfo(student, stageId) {
+        var f = _sopExamFields(student, stageId);
+        var code = f.obj[f.code] || '';
+        if (!code) return { code: '', status: 'none', score: 0, attempts: 0, maxAttempts: 2, passed: false, canRegen: false };
+        var exam = null;
+        try {
+            var hist = getExamHistory();
+            Object.keys(hist).forEach(function(k){ if (hist[k] && hist[k].examCode === code) exam = hist[k]; });
+        } catch (e) {}
+        if (!exam) return { code: code, status: 'missing', score: 0, attempts: 0, maxAttempts: 2, passed: false, canRegen: false };
+        var score = Number(exam.score) || 0;
+        var passed = score >= 85;
+        var attempts = Number(exam.attempts) || 0;
+        var maxAttempts = Number(exam.maxAttempts) || 2;
+        var status;
+        if (exam.inProgress === true) status = '考试中';
+        else if (exam.status === 'completed' || attempts >= maxAttempts) status = passed ? '通过' : '未通过';
+        else if (attempts > 0) status = '未通过（可补考）';
+        else status = '待考';
+        var regenUsed = Number(f.obj[f.regen]) || 0;
+        return { code: code, status: status, score: score, attempts: attempts, maxAttempts: maxAttempts, passed: passed, canRegen: (!passed && attempts >= maxAttempts && regenUsed < 1) };
+    }
+    function _sopSyncExamResults(student) {
+        [2, 5].forEach(function(stageId){
+            var f = _sopExamFields(student, stageId);
+            var info = _sopExamInfo(student, stageId);
+            if (info.status === '通过') { f.obj[f.passed] = true; f.obj[f.score] = info.score; }
+            else if (info.status === '未通过' || info.status === '未通过（可补考）' || info.status === 'missing') {
+                f.obj[f.passed] = false;
+                if (info.score) f.obj[f.score] = info.score;
+            }
+        });
+    }
+    function _sopPhoneQuestionPool() {
+        var qb = getQuestionBank();
+        return (qb.questions || []).filter(function(q){
+            if (q.type === 'qa') return false;
+            return q.category === '手机' || qbCatKey(q.category) === 'phone' || q.categoryId === 'phone' || qbProductKey(q.productCategory) === 'phone';
+        });
+    }
+    async function _sopPushStageExam(student, stageId, regen) {
+        if (!_sopExamCanPush(student, stageId)) { alert('还没轮到这一项考试，不能推送'); return false; }
+        var f = _sopExamFields(student, stageId);
+        if (f.obj[f.code] && !regen) { alert('这场考试已经推送过了'); return false; }
+        if (regen && (Number(f.obj[f.regen]) || 0) >= 1) { alert('重新出卷只有 1 次'); return false; }
+        var email = (getPersonnelEmails() || {})[student.name] || '';
+        if (!email) { alert('该学员没有邮箱，无法推送考试'); return false; }
+        var pool = _sopPhoneQuestionPool();
+        if (pool.length < 20) { alert('手机题库不足 20 题，当前 ' + pool.length + ' 题'); return false; }
+        var picked = pool.slice();
+        for (var i = picked.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = picked[i]; picked[i] = picked[j]; picked[j] = tmp; }
+        var questions = picked.slice(0, 20);
+        var examCode = generateExamCode();
+        var examId = 'exam_' + Date.now();
+        var hist = getExamHistory();
+        hist[examId] = {
+            id: examId, examCode: examCode, reviewerName: student.name,
+            questions: questions, generatedAt: new Date().toISOString(),
+            source: 'SOP ' + (stageId === 2 ? '阶段三判责标准' : '阶段六业务笔试'),
+            status: 'pending', attempts: 0, records: [],
+            timeLimit: 40, maxAttempts: 2, wrongAnswers: []
+        };
+        saveExamHistory(hist);
+        f.obj[f.code] = examCode;
+        f.obj[f.status] = '待考';
+        f.obj[f.score] = 0;
+        f.obj[f.passed] = false;
+        f.obj[f.attempts] = 0;
+        if (regen) f.obj[f.regen] = (Number(f.obj[f.regen]) || 0) + 1;
+        saveToLocal();
+        var res = await feishuPushDirect('exam', {
+            pushId: examId,
+            title: f.label + '（' + student.name + '）',
+            examCode: examCode,
+            questionCount: questions.length,
+            examUrl: DEPLOYED_URL + '?exam=' + examCode
+        }, [email]);
+        if (res && res[0] && res[0].success) {
+            alert('✅ 已推送考试：' + examCode + '（20题 / 100分 / 40分钟 / 85分通过）'); return true;
+        } else {
+            f.obj[f.status] = '推送失败';
+            saveToLocal();
+            alert('推送失败：' + ((res && res[0] && res[0].error) || '未知错误')); return false;
+        }
+    }
+    function _sopExamStatusHtml(student, stageId) {
+        var info = _sopExamInfo(student, stageId);
+        if (info.status === 'none') return '<span class="null-badge">' + (_sopExamCanPush(student, stageId) ? '未推送' : '未轮到') + '</span>';
+        var cls = info.passed ? 'pass-badge' : (info.status === '考试中' ? 'null-badge' : 'fail-badge');
+        var extra = info.score ? (' · ' + info.score + '分') : '';
+        return '<span class="' + cls + '">' + escapeHtml(info.status) + extra + '</span>';
+    }
+    function _sopExamActionHtml(student, stageId, ro) {
+        if (ro) return '—';
+        var info = _sopExamInfo(student, stageId);
+        if (info.status === 'none' && _sopExamCanPush(student, stageId)) return '<button type="button" class="small-outline" data-act="push-exam" data-stage="' + stageId + '" style="padding:3px 9px;font-size:0.68rem;">推送考试</button>';
+        if (info.canRegen) return '<button type="button" class="small-outline" data-act="push-exam" data-stage="' + stageId + '" data-regen="1" style="padding:3px 9px;font-size:0.68rem;">重新出卷</button>';
+        if (info.code && (info.status === '待考' || info.status === '考试中' || info.status === '未通过（可补考）')) {
+            return '<a class="small-outline" href="' + DEPLOYED_URL + '?exam=' + encodeURIComponent(info.code) + '" target="_blank" style="padding:3px 9px;font-size:0.68rem;text-decoration:none;">打开考试</a>';
+        }
+        return '—';
+    }
+
+    function _sopUpdateExamRow(anchor, student, stageId, ro) {
+        var tr = anchor && anchor.closest('tr');
+        if (!tr) return;
+        var tds = tr.querySelectorAll('td');
+        var statusIdx = stageId === 2 ? 3 : 2;
+        var actionIdx = stageId === 2 ? 4 : 3;
+        if (tds[statusIdx]) tds[statusIdx].innerHTML = _sopExamStatusHtml(student, stageId);
+        if (tds[actionIdx]) {
+            tds[actionIdx].innerHTML = _sopExamActionHtml(student, stageId, ro);
+            _sopBindExamPush(tds[actionIdx], student, stageId, ro);
+        }
+    }
+    function _sopRefreshExamRowInModal(modal, student, stageId, ro) {
+        var tr = modal && modal.querySelector('tr[data-exam-row]');
+        if (tr) _sopUpdateExamRow(tr.querySelector('td') || tr, student, stageId, ro);
+    }
+    function _sopBindExamPush(scope, student, stageId, ro) {
+        scope.querySelectorAll('[data-act="push-exam"]').forEach(function(btn){
+            if (btn.dataset.bound) return;
+            btn.dataset.bound = '1';
+            btn.onclick = async function(){
+                await _sopPushStageExam(student, stageId, btn.dataset.regen === '1');
+                _sopUpdateExamRow(btn, student, stageId, ro);
             };
+        });
+    }
+
+    // 正式判责周不达标：出卷 / 培训 一键直推
+    async function _sopDirectExam(student) {
+        var email = (getPersonnelEmails() || {})[student.name] || '';
+        if (!email) { alert('该学员没有邮箱，无法推送'); return; }
+        var errors = (typeof getFilteredErrors === 'function' ? getFilteredErrors() : []).filter(function(e){ return e.reviewer === student.name; });
+        if (!errors.length) { alert('当前周期没有该学员的失误记录，无法出卷'); return; }
+        var qb = getQuestionBank();
+        if (!qb || !(qb.questions || []).length) { alert('题库为空，请先同步题库'); return; }
+        var cats = {};
+        errors.forEach(function(e){ var k = qbProductKey(e.product); if (k) cats[k] = 1; });
+        var result = generateExamByTopics(errors, { catKeys: Object.keys(cats) });
+        if (!result || !result.selected || !result.selected.length) { alert('没有匹配到题目'); return; }
+        var selected = result.selected.filter(function(q){ return q.type !== 'qa'; });
+        var examCode = generateExamCode();
+        var examId = 'exam_' + Date.now();
+        var examData = getExamHistory();
+        examData[examId] = {
+            id: examId, examCode: examCode, reviewerName: student.name,
+            questions: selected, generatedAt: new Date().toISOString(),
+            source: '正式判责周不达标 · 一键出卷',
+            mistakeCategories: (result.topicList || []).map(function(t){ return t.w; }),
+            status: 'pending', attempts: 0, records: [],
+            timeLimit: 40, maxAttempts: 2, wrongAnswers: []
+        };
+        saveExamHistory(examData);
+        var res = await feishuPushDirect('exam', {
+            pushId: examId,
+            title: '正式判责周不达标 · 出卷（' + student.name + '）',
+            examCode: examCode,
+            questionCount: selected.length,
+            examUrl: DEPLOYED_URL + '?exam=' + examCode
+        }, [email]);
+        if (res && res[0] && res[0].success) alert('✅ 已推送考试：' + examCode);
+        else alert('推送失败：' + ((res && res[0] && res[0].error) || '未知错误'));
+    }
+    async function _sopDirectTraining(student) {
+        var email = (getPersonnelEmails() || {})[student.name] || '';
+        if (!email) { alert('该学员没有邮箱，无法推送'); return; }
+        var errors = (typeof getFilteredErrors === 'function' ? getFilteredErrors() : []).filter(function(e){ return e.reviewer === student.name; });
+        if (!errors.length) { alert('当前周期没有该学员的失误记录，无法生成培训'); return; }
+        var r = buildTrainingDoc({
+            errors: errors,
+            reviewerNames: [student.name],
+            scopeText: '个人培训资料',
+            caseTypes: null,
+            noteKeywordMap: false,
+            floorOnePerCat: false
+        });
+        if (!r || !r.ok) { alert((r && r.reason) || '没有匹配到培训案例'); return; }
+        var dateStr = new Date().toISOString().slice(0,10).replace(/-/g,'');
+        var reportName = '培训资料_个人_SOP_' + dateStr + '_' + student.id;
+        saveReportToLocal(reportName, r.docHtml);
+        var res = await feishuPushDirect('training', {
+            pushId: reportName,
+            title: '个人培训资料（' + student.name + '）',
+            planCode: reportName,
+            scope: '个人培训资料',
+            caseCount: r.matched.length,
+            reviewerNames: student.name,
+            shareUrl: DEPLOYED_URL + '?report=' + encodeURIComponent(reportName)
+        }, [email]);
+        if (res && res[0] && res[0].success) alert('✅ 已推送培训：' + r.matched.length + ' 个案例');
+        else alert('推送失败：' + ((res && res[0] && res[0].error) || '未知错误'));
+    }
+
+    function showStageDetailModal(student, stageId, isReadOnly) {
+        isReadOnly = !!isReadOnly;
+        var stage = STAGES_DETAIL[stageId];
+        if (!stage) return;
+        var sp = student.stageProgress;
+        var ro = isReadOnly;
+        if (!sp.uploads) sp.uploads = {};
+        if (!sp.stage1) sp.stage1 = { status:{}, pass:{} };
+        if (!sp.stage2) sp.stage2 = {};
+        if (!sp.stage3) sp.stage3 = {};
+        if (!sp.stage6) sp.stage6 = {};
+        if (!sp.formalEval) sp.formalEval = {A:null,B:null,C:null};
+        if (!sp.weeklyVolume) sp.weeklyVolume = {};
+        if (!sp.weeklyAttendance) sp.weeklyAttendance = {};
+        if (!sp.weeklyMis) sp.weeklyMis = {};
+        if (stageId === 2 || stageId === 5) _sopSyncExamResults(student);
+        var t = '';
+        var extra = '';
+
+        if (stageId === 0) {
+            t = '<table class="stage-detail-table"><thead><tr><th>模块</th><th>学习内容</th><th>完成标准</th><th>状态</th><th>是否通过</th><th>记录上传</th></tr></thead><tbody>';
+            (stage.getRows(student) || []).forEach(function(r){
+                t += '<tr><td>' + escapeHtml(r.item) + '</td><td>' + _sopDocHtml(r.doc) + '</td><td>' + escapeHtml(r.standard) + '</td><td>' + _sopChoice('stage1.status.' + r.key, r.status, [{v:'done',l:'学习完成'},{v:'doing',l:'学习中'}], ro, 'status', r.status === true || r.status === 'done' || r.status === 'doing') + '</td><td>' + _sopChoice('stage1.pass.' + r.key, !!r.passed, [{v:'true',l:'通过'},{v:'false',l:'不合格'}], ro, 'pass', !!sp.choiceSet['stage1.pass.' + r.key] || !!r.passed) + '</td><td>' + _sopUploadCell(student, 's1_' + r.key, ro) + (r.required ? ' <b style="color:#c0392b;font-size:0.65rem;">必传</b>' : '') + '</td></tr>';
+            });
+            t += '</tbody></table>';
+            extra = _sopFailedLine(student, stageId) + _sopAdvanceButton(student, stageId, ro, false);
+        } else if (stageId === 1) {
+            t = '<table class="stage-detail-table"><thead><tr><th>模块</th><th>学习内容</th><th>标准</th><th>完成率 / 分数</th><th>是否通过</th><th>记录上传</th></tr></thead><tbody>';
+            (stage.getRows(student) || []).forEach(function(r){
+                var a = sp.stage2 || {};
+                var control = '';
+                if (r.key === 'business' || r.key === 'warehouse') control = _sopChoice('stage2.' + r.key, !!a[r.key], [{v:'true',l:'通过'},{v:'false',l:'不合格'}], ro, 'pass', !!sp.choiceSet['stage2.' + r.key] || !!a[r.key]);
+                else if (r.key === 'map') control = _sopNum('stage2.mapRate', a.mapRate || 0, ro, 'min="0" max="100" step="1"') + ' %';
+                else if (r.key === 'online') control = _sopNum('stage2.onlineScore', a.onlineScore || 0, ro, 'min="0" max="100" step="1"') + ' 分';
+                else if (r.key === 'practical') control = _sopNum('stage2.practicalScore', a.practicalScore || 0, ro, 'min="0" max="100" step="1"') + ' 分';
+                t += '<tr><td>' + escapeHtml(r.item) + '</td><td>' + _sopDocHtml(r.doc) + '</td><td>' + escapeHtml(r.standard) + '</td><td>' + control + '</td><td><span class="sop-pass-badge">' + _sopBadge(r.passed) + '</span></td><td>' + _sopUploadCell(student, 's2_' + r.key, ro) + '</td></tr>';
+            });
+            t += '</tbody></table>';
+            extra = _sopFailedLine(student, stageId) + _sopAdvanceButton(student, stageId, ro, true);
+        } else if (stageId === 2) {
+            t = '<table class="stage-detail-table"><thead><tr><th>模块 / 子模块</th><th>学习内容</th><th>完成标准</th><th>是否通过</th><th>记录上传</th></tr></thead><tbody>';
+            (stage.getRows(student) || []).forEach(function(r){
+                if (r.exam) {
+                    t += '<tr data-exam-row="1"><td>' + escapeHtml(r.item) + '</td><td>' + _sopDocHtml(r.doc) + '</td><td>' + escapeHtml(r.standard) + '</td><td>' + _sopExamStatusHtml(student, 2) + '</td><td>' + _sopExamActionHtml(student, 2, ro) + '</td></tr>';
+                } else {
+                    t += '<tr><td>' + escapeHtml(r.item) + '</td><td>' + _sopDocHtml(r.doc) + '</td><td>' + escapeHtml(r.standard) + '</td><td>' + _sopChoice('stage3.' + r.key, !!r.passed, [{v:'true',l:'通过'},{v:'false',l:'不合格'}], ro, 'pass', !!sp.choiceSet['stage3.' + r.key] || !!r.passed) + '</td><td>' + _sopUploadCell(student, 's3_' + r.key, ro) + '</td></tr>';
+                }
+            });
+            t += '</tbody></table>';
+            extra = _sopFailedLine(student, stageId) + _sopAdvanceButton(student, stageId, ro, true);
+        } else if (stageId === 3 || stageId === 4) {
+            var scores = stageId === 3 ? (sp.fullCheckScores || []) : (sp.mockScores || []);
+            var label = stageId === 3 ? '全检实操' : '模拟判责';
+            var hasExtra = !!(stageId === 3 ? sp.fullCheckExtra : sp.mockExtra);
+            var totalRows = hasExtra ? 4 : 3;
+            t = '<table class="stage-detail-table"><thead><tr><th>次数</th><th>项目</th><th>标准</th><th>通过率</th><th>是否通过</th><th>记录上传</th></tr></thead><tbody>';
+            for (var i = 0; i < totalRows; i++) {
+                var val = scores[i];
+                var passed = val !== undefined && val !== null && val !== '' && Number(val) >= 90;
+                var statusHtml = (val === undefined || val === null || val === '') ? '<span class="null-badge">待录入</span>' : _sopBadge(passed);
+                var rowLabel = i === 3 ? '补考（延长）' : ('第 ' + (i + 1) + ' 次');
+                t += '<tr><td>' + rowLabel + '</td><td>' + label + ' 50' + (stageId === 3 ? ' 台' : ' 单') + '</td><td>≥90%</td><td>' + _sopNum('', val === undefined || val === null ? '' : val, ro, 'min="0" max="100" step="1" data-attempt="' + i + '"') + ' %</td><td>' + statusHtml + '</td><td>' + _sopUploadCell(student, (stageId === 3 ? 's3_full_' : 's4_mock_') + (i + 1), ro) + '</td></tr>';
+            }
+            t += '</tbody></table>';
+            var attempts = scores.filter(function(x){ return x !== undefined && x !== null && x !== ''; }).length;
+            var passedStage = !!(stageId === 3 ? sp.fullCheckPassed : sp.mockPassed);
+            if (!ro && !passedStage && attempts >= 3) {
+                if (!hasExtra) {
+                    extra += '<div class="rule-hint" style="background:#fff7ed;border-color:#fed7aa;"><span>⚠️ 三次未通过，进入新人评估</span></div><div style="margin-top:8px;text-align:right;"><button type="button" class="small-outline" data-act="full-eval" data-stageid="' + stageId + '" data-round="1" data-decision="pass" style="margin-right:6px;">通过</button><button type="button" class="small-outline" data-act="full-eval" data-stageid="' + stageId + '" data-round="1" data-decision="extend" style="margin-right:6px;">延长考核</button><button type="button" class="small-outline" data-act="full-eval" data-stageid="' + stageId + '" data-round="1" data-decision="optimize">优化处理</button></div>';
+                } else if (attempts >= 4) {
+                    extra += '<div class="rule-hint" style="background:#fff7ed;border-color:#fed7aa;"><span>⚠️ 延长补考仍未通过，进入新人评估二</span></div><div style="margin-top:8px;text-align:right;"><button type="button" class="small-outline" data-act="full-eval" data-stageid="' + stageId + '" data-round="2" data-decision="pass" style="margin-right:6px;">通过</button><button type="button" class="small-outline" data-act="full-eval" data-stageid="' + stageId + '" data-round="2" data-decision="optimize">优化处理</button></div>';
+                }
+            }
+            extra += _sopAdvanceButton(student, stageId, ro, false);
+        } else if (stageId === 5) {
+            var a6 = sp.stage6 || {}; var tools = a6.tools || {};
+            t = '<table class="stage-detail-table"><thead><tr><th>考核项</th><th>标准</th><th>成绩 / 操作</th><th>是否通过</th><th>记录上传</th></tr></thead><tbody>';
+            t += '<tr data-exam-row="1"><td>业务笔试</td><td>优学堂手机题库 20 题，≥85 分</td><td>' + _sopExamStatusHtml(student, 5) + '</td><td>' + _sopExamActionHtml(student, 5, ro) + '</td><td>—</td></tr>';
+            t += '<tr><td>实操单据</td><td>独立处理≥50单，无明显/低级失误</td><td>' + _sopChoice('stage6.practicalDocs', !!a6.practicalDocs, [{v:'true',l:'通过'},{v:'false',l:'不合格'}], ro, 'pass', !!sp.choiceSet['stage6.practicalDocs'] || !!a6.practicalDocs) + '</td><td><span class="sop-pass-badge">' + _sopBadge(!!a6.practicalDocs) + '</span></td><td>' + _sopUploadCell(student, 's6_practicalDocs', ro) + '</td></tr>';
+            t += '<tr><td>复核准确率</td><td>≥99%</td><td>' + _sopChoice('stage6.accuracy', !!a6.accuracy, [{v:'true',l:'通过'},{v:'false',l:'不合格'}], ro, 'pass', !!sp.choiceSet['stage6.accuracy'] || !!a6.accuracy) + '</td><td><span class="sop-pass-badge">' + _sopBadge(!!a6.accuracy) + '</span></td><td>' + _sopUploadCell(student, 's6_accuracy', ro) + '</td></tr>';
+            var toolKeys = [['split','分流'],['warning','预警'],['kb','智能库'],['yxt','优学堂'],['dashboard','看板']];
+            var toolHtml = toolKeys.map(function(x){ return '<label style="margin-right:8px;white-space:nowrap;">' + _sopCheck('stage6.tools.' + x[0], !!tools[x[0]], ro) + ' ' + x[1] + '</label>'; }).join('');
+            t += '<tr><td>工具操作</td><td>5 项全部会用</td><td>' + toolHtml + '</td><td><span class="sop-tools-badge">' + _sopBadge(toolKeys.every(function(x){return !!tools[x[0]];})) + '</span></td><td>—</td></tr>';
+            t += '<tr><td>申诉质量</td><td>无因口径错误导致的有效投诉/售后</td><td>' + _sopChoice('stage6.appeal', !!a6.appeal, [{v:'true',l:'通过'},{v:'false',l:'不合格'}], ro, 'pass', !!sp.choiceSet['stage6.appeal'] || !!a6.appeal) + '</td><td><span class="sop-pass-badge">' + _sopBadge(!!a6.appeal) + '</span></td><td>' + _sopUploadCell(student, 's6_appeal', ro) + '</td></tr>';
+            t += '</tbody></table>';
+            extra = _sopFailedLine(student, stageId) + _sopAdvanceButton(student, stageId, ro, true);
+        } else if (stageId === 6) {
+            var rows = stage.getRows(student) || [];
+            t = '<div style="overflow-x:auto;"><table class="stage-detail-table" style="min-width:1100px;"><thead><tr><th>周次</th><th>人效要求</th><th>失误要求</th><th>周判责量</th><th>出勤天数</th><th>学员人效</th><th>学员失误</th><th>准确率</th><th>达标</th><th>建议操作</th></tr></thead><tbody>';
+            rows.forEach(function(r){
+                var week = r.week;
+                var vol = sp.weeklyVolume && sp.weeklyVolume[week] !== undefined ? sp.weeklyVolume[week] : (r.volume || '');
+                var att = sp.weeklyAttendance && sp.weeklyAttendance[week] !== undefined ? sp.weeklyAttendance[week] : (r.attValue !== null && r.attValue !== undefined ? r.attValue : '');
+                var mis = sp.weeklyMis && sp.weeklyMis[week] !== undefined ? sp.weeklyMis[week] : (r.misValue !== null && r.misValue !== undefined ? r.misValue : '');
+                // 旧学员迁移后只有人效/出勤、没有周判责量：用 人效 × 出勤 补出展示值
+                if ((vol === '' || vol === null || vol === undefined) && r.effValue !== null && r.effValue !== undefined && att !== '' && Number(att) > 0) {
+                    vol = Math.round(Number(r.effValue) * Number(att));
+                }
+                var eff = (vol !== '' && att !== '' && Number(att) > 0) ? Math.round(Number(vol) / Number(att) * 10) / 10 : (r.effValue === null || r.effValue === undefined ? '' : r.effValue);
+                var acc = (vol !== '' && Number(vol) > 0 && mis !== '') ? Math.round((Number(vol) - Number(mis)) / Number(vol) * 10000) / 100 : '';
+                var tgt = WEEK_TARGETS[Math.min(week - 1, WEEK_TARGETS.length - 1)];
+                var hasData = (vol !== '' && vol !== null && vol !== undefined && att !== '' && att !== null && att !== undefined && mis !== '' && mis !== null && mis !== undefined);
+                var passed = _weekMet(eff === '' ? null : Number(eff), mis === '' ? null : Number(mis), acc === '' ? null : Number(acc), tgt);
+                var statusHtml = hasData ? _sopBadge(passed) : '<span class="null-badge">待录入</span>';
+                t += '<tr><td>第 ' + week + ' 周</td><td>' + escapeHtml(r.standardEff) + '</td><td>' + escapeHtml(r.standardErr) + '</td><td>' + _sopNum('weeklyVolume.' + week, vol, ro, 'min="0" step="1"') + '</td><td>' + _sopNum('weeklyAttendance.' + week, att, ro, 'min="0" max="7" step="0.5"') + '</td><td>' + (eff === '' ? '—' : eff) + '</td><td>' + _sopNum('weeklyMis.' + week, mis, ro, 'min="0" step="1"') + '</td><td>' + (acc === '' ? '—' : acc + '%') + '</td><td>' + statusHtml + '</td><td>' + ((!hasData || passed || ro) ? '—' : '<button type="button" class="small-outline" data-act="suggest-exam" style="padding:2px 7px;font-size:0.65rem;margin-right:3px;">出卷</button><button type="button" class="small-outline" data-act="suggest-train" style="padding:2px 7px;font-size:0.65rem;">培训</button>') + '</td></tr>';
+            });
+            t += '</tbody></table></div>';
+            var ev = sp.formalEval || {};
+            function evalRow(gate, label, buttons) {
+                if (ev[gate]) return '<div class="rule-hint" style="background:#f0fdf4;border-color:#bbf7d0;"><span>✅ 新人评估 ' + gate + '：' + escapeHtml(ev[gate].decision || '已完成') + '</span></div>';
+                return '<div class="rule-hint" style="background:#fff7ed;border-color:#fed7aa;"><span>📋 新人评估 ' + gate + '：' + label + '</span> ' + buttons + '</div>';
+            }
+            if (ev.A || (sp.formalWeek || 1) >= 4) extra += evalRow('A', '第 4 周后', ro ? '' : '<button type="button" class="small-outline" data-act="formal-eval" data-gate="A" data-decision="pass">通过</button> <button type="button" class="small-outline" data-act="formal-eval" data-gate="A" data-decision="extend">延长考核</button>');
+            if ((sp.maxWeek || 4) >= 6 && (ev.B || (sp.formalWeek || 1) >= 6)) extra += evalRow('B', '延 2 周后', ro ? '' : '<button type="button" class="small-outline" data-act="formal-eval" data-gate="B" data-decision="pass">通过</button> <button type="button" class="small-outline" data-act="formal-eval" data-gate="B" data-decision="extend">延长考核</button> <button type="button" class="small-outline" data-act="formal-eval" data-gate="B" data-decision="optimize">优化处理</button>');
+            if ((sp.maxWeek || 4) >= 7 && (ev.C || (sp.formalWeek || 1) >= 7)) extra += evalRow('C', '延 1 周后', ro ? '' : '<button type="button" class="small-outline" data-act="formal-eval" data-gate="C" data-decision="pass">通过</button> <button type="button" class="small-outline" data-act="formal-eval" data-gate="C" data-decision="optimize">优化处理</button>');
         }
 
-        if(!isReadOnly){
-            const saveBtn = modalElement.querySelector('#saveModalBtn');
-            if(saveBtn) saveBtn.onclick = ()=>{
-                verifyAdminPassword(async ()=>{
-                    if(stageId===2 || stageId===3){
-                        const inputs = modalElement.querySelectorAll('.attempt-score');
-                        const newScores = [];
-                        inputs.forEach(inp=>{let v=parseInt(inp.value); if(!isNaN(v)) newScores.push(v);});
-                        if(newScores.length>0){
-                            const lastScore = newScores[newScores.length-1];
-                            if(stageId===2){
-                                student.stageProgress.fullCheckRate = lastScore;
-                                student.stageProgress.fullCheckPassed = lastScore>=90;
-                                student.stageProgress.fullCheckScores = newScores;
-                                student.stageProgress.fullCheckAttempts = newScores.length;
-                                if(student.stageProgress.fullCheckAttempts>=3 && !student.stageProgress.fullCheckPassed){
-                                    student.stage=1; student.returnReason="实操全检连续三次未通过，退回师傅带教"; student.stageProgress.fullCheckPassed=false; student.stageProgress.fullCheckRate=0; student.stageProgress.mentorComplete=false;
-                                } else if(student.stageProgress.fullCheckPassed && student.stage===2) student.stage=3;
-                            } else {
-                                student.stageProgress.mockRate = lastScore;
-                                student.stageProgress.mockPassed = lastScore>=90;
-                                student.stageProgress.mockScores = newScores;
-                                student.stageProgress.mockAttempts = newScores.length;
-                                if(student.stageProgress.mockAttempts>=3 && !student.stageProgress.mockPassed){
-                                    student.stage=2; student.returnReason="模拟判责连续三次未通过，退回实操全检"; student.stageProgress.mockPassed=false; student.stageProgress.mockRate=0; student.stageProgress.fullCheckPassed=false;
-                                } else if(student.stageProgress.mockPassed && student.stage===3) student.stage=4;
-                            }
-                        }
-                    } else if(stageId<=1){
-                        const editValues = modalElement.querySelectorAll('.edit-value');
-                        editValues.forEach(sel=>{let key=sel.dataset.key,val=sel.value==='true'; if(key==='theory'){student.stageProgress.theoryPassed=val;student.stageProgress.theoryPercent=val?100:0;}else if(key==='online'){student.stageProgress.onlinePassed=val;student.stageProgress.onlineScore=val?92:0;}else if(key==='practical'){student.stageProgress.practicalPassed=val;student.stageProgress.practicalScore=val?95:0;}else if(key==='manhattan')student.stageProgress.manhattan=val;else if(key==='athena')student.stageProgress.athena=val;else if(key==='responsibility')student.stageProgress.responsibility=val;else if(key==='judgment')student.stageProgress.judgment=val;});
-                        student.stageProgress.mentorComplete = student.stageProgress.manhattan&&student.stageProgress.athena&&student.stageProgress.responsibility&&student.stageProgress.judgment;
-                    } else if(stageId===4){
-                        const effInputs = modalElement.querySelectorAll('.edit-eff');
-                        const misInputs = modalElement.querySelectorAll('.edit-mis');
-                        effInputs.forEach(inp=>{let w=parseInt(inp.dataset.week),v=parseInt(inp.value);if(!isNaN(v))student.stageProgress.weeklyEff[w]=v;if(w===student.stageProgress.formalWeek)student.stageProgress.currentEfficiency=v;});
-                        misInputs.forEach(inp=>{let w=parseInt(inp.dataset.week),v=parseInt(inp.value);if(!isNaN(v))student.stageProgress.weeklyMis[w]=v;if(w===student.stageProgress.formalWeek)student.stageProgress.currentMistakes=v;});
-                        const attInputs = modalElement.querySelectorAll('.edit-att');
-                        student.stageProgress.weeklyAttendance = student.stageProgress.weeklyAttendance || {};
-                        attInputs.forEach(inp=>{let w=parseInt(inp.dataset.week),v=parseFloat(inp.value);if(!isNaN(v))student.stageProgress.weeklyAttendance[w]=v;if(w===student.stageProgress.formalWeek)student.stageProgress.currentAttendance=v;});
+        var modalId = 'stageModal_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+        var _remainDays = student.getStageRemainingDays();
+        var html = '<div class="modal-overlay" id="' + modalId + '"><div class="modal-container"><div class="modal-header"><span>📋 ' + escapeHtml(stage.name) + ' · ' + escapeHtml(student.name) + ' (' + escapeHtml(student.site) + ')' + (ro ? ' · 档案查看' : '') + '</span><button class="modal-close-btn">✕</button></div><div class="modal-body"><div class="rule-hint"><span>📌 考评标准：' + escapeHtml(stage.standards || '') + '</span></div><div class="rule-hint"><span>🔄 退回机制：' + escapeHtml(stage.returnRule || '') + '</span></div><div class="rule-hint" style="' + (_remainDays <= 0 ? 'background:#fef2f2;border-color:#fecaca;' : 'background:#f0f9ff;border-color:#bae6fd;') + '"><span' + (_remainDays <= 0 ? ' style="color:#dc2626;font-weight:700;"' : '') + '>📅 纳期：阶段开始日 + ' + getStageLimitDays(stageId) + ' 天 · 剩余 ' + _remainDays + ' 天</span></div>' + t + extra + '</div></div></div>';
+        document.body.insertAdjacentHTML('beforeend', html);
+        var modal = document.getElementById(modalId);
+        modal.querySelector('.modal-close-btn').onclick = function(){ modal.remove(); };
+        modal.onclick = function(e){ if (e.target === modal) modal.remove(); };
+        function refresh(){ modal.remove(); showStageDetailModal(student, stageId, ro); }
+        modal.querySelectorAll('input[data-sp]').forEach(function(el){
+            if (!el.dataset.sp) return;
+            el.addEventListener('change', function(){
+                var path = el.dataset.sp;
+                var val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? Number(el.value) : el.value);
+                _sopSetPath(sp, path, val);
+                if (path === 'stage2.mapRate') sp.stage2.mapPassed = Number(val) >= 100;
+                if (path === 'stage2.onlineScore') sp.stage2.onlinePassed = Number(val) >= 90;
+                if (path === 'stage2.practicalScore') sp.stage2.practicalPassed = Number(val) >= 90;
+                if (path.indexOf('weeklyVolume.') === 0 || path.indexOf('weeklyAttendance.') === 0 || path.indexOf('weeklyMis.') === 0) {
+                    var _wk = path.split('.')[1];
+                    if (!sp.weeklySource) sp.weeklySource = {};
+                    sp.weeklySource[_wk] = 'manual';
+                }
+                saveToLocal();
+                _sopRefreshExamRowInModal(modal, student, stageId, ro);
+                if (path.indexOf('stage6.tools.') === 0) {
+                    var _tb = el.closest('tr') && el.closest('tr').querySelector('.sop-tools-badge');
+                    if (_tb) {
+                        var _allTools = ['split','warning','kb','yxt','dashboard'].every(function(k){ return !!sp.stage6.tools[k]; });
+                        _tb.innerHTML = _sopBadge(_allTools);
                     }
-                    // 同时保存链接（实操全检/模拟判责）
-                    if(stageId===2 || stageId===3){
-                        var linkInputs = modalElement.querySelectorAll('.link-input');
-                        linkInputs.forEach(function(inp){
-                            var attemptIdx = parseInt(inp.dataset.attempt);
-                            var url = inp.value.trim();
-                            if(url && (url.startsWith('http://')||url.startsWith('https://'))){
-                                var fileObj = {name:url.length>30?url.substring(0,30)+'…':url, url:url, type:'link'};
-                                if(stageId===2) student.stageProgress.fullCheckFiles[attemptIdx] = fileObj;
-                                else student.stageProgress.mockFiles[attemptIdx] = fileObj;
-                            }
-                        });
+                }
+                if (path.indexOf('stage2.') === 0) {
+                    var _b2 = el.closest('tr') && el.closest('tr').querySelector('.sop-pass-badge');
+                    if (_b2) {
+                        var _ok2 = path === 'stage2.mapRate' ? !!sp.stage2.mapPassed : (path === 'stage2.onlineScore' ? !!sp.stage2.onlinePassed : (path === 'stage2.practicalScore' ? !!sp.stage2.practicalPassed : false));
+                        _b2.innerHTML = _sopBadge(_ok2);
                     }
-                    tryAdvanceStudent(student);
-                    if(student.graduatedToArchive&&student.stage!==4)student.graduatedToArchive=true;
-                    // 正式判责最后一周保存时，提示是否归档
-                    if (stageId === 4 && student.stage === 4 && !student.stageProgress.graduatedFormal) {
-                        var maxWk = student.stageProgress.maxWeek || 6;
-                        var curWk = student.stageProgress.formalWeek;
-                        if (curWk >= maxWk) {
-                            modalElement.remove();
-                            var confirmed = await showConfirm('📦 这是最后一周（第' + curWk + '周），是否归档到档案馆？\n\n归档后该学员将标记为已毕业。', '📦');
-                            if (confirmed) {
-                                student.stageProgress.graduatedFormal = true;
-                                student.graduatedToArchive = true;
-                                student.graduatedDate = new Date().toISOString().slice(0, 10);
-                            }
-                            // 无论是否归档都保存
-                            saveToLocal();
-                            renderFrontend();
-                            return;
-                        }
-                    }
-                    saveToLocal();
-                    // 2026-09-22 拆除「立即同步到云端」那段直连 POST：
-                    //   ① 它推的就是 saveToLocal() 刚写进本地的那份数组 —— 而不以 _ 开头的 key
-                    //      经 localStorage 代理**本来就会自动入队上云**（_syncSetItem），是重复推送；
-                    //   ② 它不走队列，失败不重试、不进 KV 兜底，严格劣于队列通道；
-                    //   ③ 要命的是它**绕过丢人闸门**：闸门拦下那次保存时，本地留着的还是旧名单，
-                    //      这段代码会拿那份旧名单配一个**新的 updated_at** 推上云 —— 别的设备
-                    //      一看时间戳更新就跟着用，闸门等于白拦。
-                    //   要推数据请走 saveToLocal() → _syncQueue → _syncFlush。【不要重建这段】                    renderFrontend();
-                    modalElement.remove();
+                }
+                if (stageId === 5 && STAGES_DETAIL[5].checkCompletion(student)) {
+                    if (advanceStudentStage(student)) { saveToLocal(); modal.remove(); renderFrontend(); return; }
+                }
+                // 勾选/输入后就地保存，不再关闭重开弹窗，避免闪屏
+            });
+        });
+        modal.querySelectorAll('.sop-choice').forEach(function(btn){
+            if (btn.disabled) return;
+            btn.onclick = function(){
+                var path = btn.dataset.sp;
+                var val = btn.dataset.value;
+                if (val === 'true') val = true; else if (val === 'false') val = false;
+                _sopSetPath(sp, path, val);
+                if (!sp.choiceSet) sp.choiceSet = {};
+                sp.choiceSet[path] = true;
+                var group = btn.parentNode;
+                group.querySelectorAll('.sop-choice').forEach(function(b){
+                    var active = String(b.dataset.value) === String(val);
+                    b.style.cssText = 'display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.67rem;line-height:1.3;border:1px solid;' + _sopChoiceStyle(b.dataset.tone, b.dataset.value, active);
                 });
+                var _badge = btn.closest('tr') && btn.closest('tr').querySelector('.sop-pass-badge');
+                if (_badge) _badge.innerHTML = _sopBadge(val === true);
+                saveToLocal();
+                _sopRefreshExamRowInModal(modal, student, stageId, ro);
+                if (stageId === 5 && STAGES_DETAIL[5].checkCompletion(student)) {
+                    if (advanceStudentStage(student)) { saveToLocal(); modal.remove(); renderFrontend(); }
+                }
             };
-        }
+            btn.ondblclick = function(e){
+                e.preventDefault();
+                e.stopPropagation();
+                var path = btn.dataset.sp;
+                _sopSetPath(sp, path, null);
+                if (sp.choiceSet) delete sp.choiceSet[path];
+                var group = btn.parentNode;
+                group.querySelectorAll('.sop-choice').forEach(function(b){
+                    b.style.cssText = 'display:inline-block;padding:3px 9px;border-radius:999px;font-size:0.67rem;line-height:1.3;border:1px solid;' + _sopChoiceStyle(b.dataset.tone, b.dataset.value, false);
+                });
+                var _badge = btn.closest('tr') && btn.closest('tr').querySelector('.sop-pass-badge');
+                if (_badge) _badge.innerHTML = '<span class="null-badge">待选择</span>';
+                saveToLocal();
+                _sopRefreshExamRowInModal(modal, student, stageId, ro);
+            };
+        });
+        modal.querySelectorAll('input[data-attempt]').forEach(function(el){
+            el.addEventListener('change', function(){
+                var idx = parseInt(el.dataset.attempt, 10);
+                var score = Number(el.value);
+                var arr = stageId === 3 ? sp.fullCheckScores : sp.mockScores;
+                arr = Array.isArray(arr) ? arr.slice() : [];
+                arr[idx] = score;
+                if (stageId === 3) {
+                    sp.fullCheckScores = arr;
+                    sp.fullCheckAttempts = arr.filter(function(x){return x !== undefined && x !== null && x !== '';}).length;
+                    sp.fullCheckRate = score;
+                    sp.fullCheckPassed = arr.some(function(x){return Number(x) >= 90;});
+                } else {
+                    sp.mockScores = arr;
+                    sp.mockAttempts = arr.filter(function(x){return x !== undefined && x !== null && x !== '';}).length;
+                    sp.mockRate = score;
+                    sp.mockPassed = arr.some(function(x){return Number(x) >= 90;});
+                }
+                var _tr = el.closest('tr');
+                var _badgeCell = _tr && _tr.children[4];
+                if (_badgeCell) _badgeCell.innerHTML = (el.value === '' ? '<span class="null-badge">待录入</span>' : _sopBadge(score >= 90));
+                if (score < 90) _sopAttemptRisk(student, stageId, idx + 1, score);
+                saveToLocal();
+            });
+        });
+        modal.querySelectorAll('[data-act="upload"]').forEach(function(btn){
+            btn.onclick = function(){ var inp = modal.querySelector('input[data-upload-key="' + btn.dataset.key + '"]'); if (inp) inp.click(); };
+        });
+        modal.querySelectorAll('input[data-upload-key]').forEach(function(inp){
+            inp.onchange = function(){
+                var file = inp.files && inp.files[0]; if (!file) return;
+                var key = inp.dataset.uploadKey;
+                var uploadBtn = modal.querySelector('[data-act="upload"][data-key="' + key + '"]');
+                var restoreBtn = function(){
+                    if (uploadBtn) { uploadBtn.disabled = false; uploadBtn.textContent = '上传'; }
+                };
+                if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = '上传中 0%'; }
+                var fd = new FormData(); fd.append('file', file); fd.append('studentId', student.id); fd.append('slot', key);
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', 'https://yxt-feishu.pages.dev/api/newhire-upload', true);
+                xhr.setRequestHeader('x-yxt-secret', 'yxt-feishu-2026');
+                xhr.upload.onprogress = function(e){
+                    if (!uploadBtn) return;
+                    if (e.lengthComputable && e.total > 0) {
+                        uploadBtn.textContent = '上传中 ' + Math.min(100, Math.round(e.loaded / e.total * 100)) + '%';
+                    } else {
+                        uploadBtn.textContent = '上传中…';
+                    }
+                };
+                xhr.onload = function(){
+                    var j = null;
+                    try { j = JSON.parse(xhr.responseText || '{}'); } catch(e) {}
+                    if (xhr.status >= 200 && xhr.status < 300 && j && j.url) {
+                        sp.uploads[key] = { name: file.name, url: j.url, key: j.key || '', size: file.size, type: file.type, uploadedAt: new Date().toISOString() };
+                        saveToLocal();
+                        refresh();
+                    } else {
+                        restoreBtn();
+                        showAlert('上传失败：' + ((j && j.error) || ('HTTP ' + xhr.status)), '❌');
+                    }
+                };
+                xhr.onerror = function(){ restoreBtn(); showAlert('上传失败：网络中断，请重试', '❌'); };
+                xhr.send(fd);
+            };
+        });
+        modal.querySelectorAll('[data-act="link"]').forEach(function(btn){
+            btn.onclick = function(){
+                var url = prompt('粘贴记录链接（http/https）：'); if (!url) return;
+                if (!/^https?:\/\//i.test(url)) { alert('链接必须以 http:// 或 https:// 开头'); return; }
+                sp.uploads[btn.dataset.key] = { name: url.length > 36 ? url.slice(0,36) + '…' : url, url: url, type: 'link', uploadedAt: new Date().toISOString() };
+                saveToLocal(); refresh();
+            };
+        });
+        modal.querySelectorAll('[data-act="del-upload"]').forEach(function(btn){
+            btn.onclick = async function(){ if (!await showConfirm('删除这条记录？', '🗑️', true)) return; delete sp.uploads[btn.dataset.key]; saveToLocal(); refresh(); };
+        });
+        modal.querySelectorAll('[data-act="advance"]').forEach(function(btn){
+            btn.onclick = async function(){
+                var force = btn.dataset.force === '1';
+                if (!force && !STAGES_DETAIL[stageId].checkCompletion(student)) {
+                    var _msg = [];
+                    var _missing = stageId === 0 ? _sopStage1MissingUploads(student) : [];
+                    var _rows = STAGES_DETAIL[stageId].getRows ? STAGES_DETAIL[stageId].getRows(student) : [];
+                    var _failed = _rows.filter(function(r){ return !r.passed; });
+                    if (_missing.length) _msg.push('必传记录未上传：' + _missing.join('、'));
+                    if (_failed.length) _msg.push('未通过项：' + _failed.map(function(r){ return r.item || ('第' + r.week + '周'); }).join('、'));
+                    if (!_msg.length) _msg.push('还有未完成项');
+                    showAlert(_msg.join('\n') + '\n\n补齐后才能进入下一阶段', '⚠️');
+                    return;
+                }
+                if (!await showConfirm('确定进入下一阶段？', '📋')) return;
+                if (advanceStudentStage(student, force)) {
+                    modal.remove();
+                    try { saveToLocal(); } catch(e) {}
+                    renderFrontend();
+                }
+                else alert('无法进入下一阶段');
+            };
+        });
+        modal.querySelectorAll('[data-act="formal-eval"]').forEach(function(btn){
+            btn.onclick = async function(){
+                var gate = btn.dataset.gate, decision = btn.dataset.decision;
+                if (!await showConfirm('确认新人评估 ' + gate + '：' + btn.textContent + '？', '📋')) return;
+                _sopFormalEvalAction(student, gate, decision);
+                modal.remove(); renderFrontend();
+            };
+        });
+        modal.querySelectorAll('[data-act="suggest-exam"], [data-act="suggest-train"]').forEach(function(btn){
+            btn.onclick = async function(){
+                var act = btn.dataset.act;
+                modal.remove();
+                try {
+                    if (act === 'suggest-exam') await _sopDirectExam(student);
+                    else await _sopDirectTraining(student);
+                } catch(e) { alert('操作失败：' + e.message); }
+            };
+        });
+        _sopBindExamPush(modal, student, stageId, ro);
+        modal.querySelectorAll('[data-act="full-eval"]').forEach(function(btn){
+            btn.onclick = async function(){
+                var sid = parseInt(btn.dataset.stageid, 10);
+                var round = parseInt(btn.dataset.round, 10) || 1;
+                var decision = btn.dataset.decision;
+                var label = decision === 'pass' ? '通过' : (decision === 'extend' ? '延长考核' : '优化处理');
+                if (!await showConfirm('确认新人评估：' + label + '？', '📋')) return;
+                _sopFullEvalAction(student, sid, round, decision);
+                modal.remove();
+                if (decision === 'optimize') renderFrontend();
+                else showStageDetailModal(student, sid, ro);
+            };
+        });
     }
 
     function generateArchiveCardHTML(student){
-        const totalScore=student.getTotalScore(), prog=student.getOverallProgress().toFixed(0);
+        const legacy = student.stageVersion===5;
+        const list = legacy ? LEGACY_STAGES_DETAIL : STAGES_DETAIL;
+        const totalScore = legacy ? getLegacyTotalScore(student) : student.getTotalScore();
+        const prog = (legacy ? getLegacyProgress(student) : student.getOverallProgress()).toFixed(0);
+        const optimized = student.archiveStatus === 'optimized';
         let stagesHtml='<div class="stage-unlock-grid">';
-        STAGES_DETAIL.forEach((st,i)=>{ 
-            const stageScore=STAGES_DETAIL[i].getScore(student);
-            const isCompleted = STAGES_DETAIL[i].checkCompletion(student);
+        list.forEach((st,i)=>{
+            const stageScore=st.getScore(student);
+            const isCompleted = st.checkCompletion(student);
             const stageName = st.name.split('、')[1] || st.name;
-            stagesHtml+=`<div class="unlock-item" data-stageidx="${i}" style="${isCompleted ? 'border-left:4px solid #2e7d32;' : 'border-left:4px solid #f39c12;'}">
+            stagesHtml+=`<div class="unlock-item" data-stageidx="${i}" data-legacy="${legacy?1:0}" style="${isCompleted ? 'border-left:4px solid #2e7d32;' : 'border-left:4px solid #f39c12;'}">
                 <div>${stageName}</div>
                 <div style="font-size:0.7rem;">${isCompleted ? '✅已完成' : '⏳未完成'}</div>
                 <div style="font-size:0.65rem;">得分:${stageScore}</div>
             </div>`;
         });
         stagesHtml+=`</div>`;
-        return `<div class="archive-card-item" data-archid="${student.id}"><div class="archive-header"><img src="${student.avatar}" style="width:45px;height:45px;border-radius:50%;"><div><strong>${student.name}</strong> ${student.site}<br>📅 入职: ${student.joinDate}<br>🎓 毕业: ${student.graduatedDate||'已完成'}</div><div><span class="badge-status">${prog}%</span></div><div><span style="background:#1f3a6b; color:white; padding:4px 12px; border-radius:30px;">${totalScore}/100</span></div><button class="download-btn archive-download" data-uid="${student.id}">📄 档案</button></div>${stagesHtml}</div>`;
+        return `<div class="archive-card-item" data-archid="${student.id}" data-legacy="${legacy?1:0}"><div class="archive-header"><img src="${getStudentAvatar(student)}" style="width:45px;height:45px;border-radius:50%;"><div><strong>${student.name}</strong> ${student.site}<br>📅 入职: ${student.joinDate}<br>${optimized ? '<span style="color:#c0392b;font-weight:700;">⛔ 考核不通过 · 优化处理</span>' : ('🎓 毕业: ' + (student.graduatedDate||'已完成'))}</div><div><span class="badge-status" style="${optimized?'background:#fee2e2;color:#b91c1c;':''}">${prog}%</span></div><div><span style="background:${optimized?'#b91c1c':'#1f3a6b'}; color:white; padding:4px 12px; border-radius:30px;">${totalScore}/100</span></div><button class="download-btn archive-download" data-uid="${student.id}">📄 档案</button></div>${stagesHtml}</div>`;
     }
 
-    function downloadArchive(student){ 
-        const totalScore=student.getTotalScore(); 
-        const stageResults=student.getStageResults(); 
-        let content=`学员培训档案\n\n姓名：${student.name}\n站点：${student.site}\n入职日期：${student.joinDate}\n毕业日期：${student.graduatedDate||'学习中'}\n综合评分：${totalScore}/100\n\n各阶段学习详情\n`; 
-        stageResults.forEach(r=>{ content+=`\n【${r.name}】\n阶段得分：${r.score}分\n阶段状态：${r.passed?'已通过':'未通过'}\n`; }); 
-        content+=`\n总评：${totalScore>=90?'表现优异，准予毕业':totalScore>=75?'表现良好':'基础达标'}`; 
-        const blob=new Blob([content],{type:'text/plain;charset=utf-8'}); 
-        const link=document.createElement('a'); link.href=URL.createObjectURL(blob); link.download=`${student.name}_培训档案.txt`; link.click(); URL.revokeObjectURL(link.href); 
+    function downloadArchive(student){
+        const legacy = student.stageVersion===5;
+        const totalScore = legacy ? getLegacyTotalScore(student) : student.getTotalScore();
+        const stageResults = legacy ? getLegacyStageResults(student) : student.getStageResults();
+        const _statusLine = student.archiveStatus === 'optimized' ? '考核结果：考核不通过，优化处理' : ('毕业日期：' + (student.graduatedDate || '学习中'));
+        let content=`学员培训档案\n\n姓名：${student.name}\n站点：${student.site}\n入职日期：${student.joinDate}\n${_statusLine}\n综合评分：${totalScore}/100\n\n各阶段学习详情\n`;
+        stageResults.forEach(r=>{ content+=`\n【${r.name}】\n阶段得分：${r.score}分\n阶段状态：${r.passed?'已通过':'未通过'}\n`; });
+        content+=`\n总评：${totalScore>=90?'表现优异，准予毕业':totalScore>=75?'表现良好':'基础达标'}`;
+        const blob=new Blob([content],{type:'text/plain;charset=utf-8'});
+        const link=document.createElement('a'); link.href=URL.createObjectURL(blob); link.download=`${student.name}_培训档案.txt`; link.click(); URL.revokeObjectURL(link.href);
+    }
+
+    // 点击阶段名称：查看该阶段完整的考核项目表（只读）
+    function showStageOverviewModal(stageId){
+        const stage=STAGES_DETAIL[stageId];
+        if(!stage) return;
+        let rows=[];
+        if(stageId===3||stageId===4){
+            for(let i=1;i<=3;i++) rows.push({item:'第'+i+'次 '+(stageId===3?'全检实操':'模拟判责'),doc:{label:stageId===3?'全检实操 50 台':'模拟判责 50 单'},standard:'通过率 ≥90%',value:'—',passed:false});
+        }else if(stageId===6){
+            for(let i=1;i<=4;i++) rows.push({item:'第'+i+'周',doc:{label:'正式判责周考核'},standard:WEEK_TARGETS[i-1].errorOrAccuracy?('人效≥'+WEEK_TARGETS[i-1].minEff+'，失误≤'+WEEK_TARGETS[i-1].maxError+' 或准确率≥'+WEEK_TARGETS[i-1].minAccuracy+'%'):('人效≥'+WEEK_TARGETS[i-1].minEff+'，失误≤'+WEEK_TARGETS[i-1].maxError),value:'—',passed:false});
+        }else{
+            const dummy=new Student(0,'示例','',new Date().toISOString().slice(0,10),'');
+            rows=stage.getRows(dummy)||[];
+        }
+        let body='<table class="stage-detail-table"><thead><tr><th>考核项目</th><th>学习内容</th><th>标准要求</th><th>成绩</th><th>是否通过</th></tr></thead><tbody>';
+        rows.forEach(function(r){
+            let doc='';
+            if(r.doc){ doc = r.doc.url ? '<a href="'+escapeHtml(r.doc.url)+'" target="_blank" style="color:#2a5298;text-decoration:underline;">'+escapeHtml(r.doc.label)+'</a>' : escapeHtml(r.doc.label||''); }
+            let val=(r.value===undefined||r.value===null)?'—':(r.value+(r.unit||''));
+            body+='<tr><td>'+escapeHtml(r.item||'')+'</td><td>'+doc+'</td><td>'+escapeHtml(r.standard||'')+'</td><td>'+val+'</td><td>'+(r.passed?'通过':'—')+'</td></tr>';
+        });
+        body+='</tbody></table><div style="margin-top:12px;color:#64748b;font-size:0.78rem;">这是阶段考核标准。点阶段卡里的学员，可以录入和查看个人进度。</div>';
+        const modalId='stageOverview_'+Date.now();
+        const html='<div class="modal-overlay" id="'+modalId+'"><div class="modal-container" style="max-width:900px;"><div class="modal-header"><span>📋 '+escapeHtml(stage.name)+' · 考核项目</span><button class="modal-close-btn">✕</button></div><div class="modal-body" style="max-height:75vh;overflow-y:auto;"><div class="rule-hint"><span>📌 考评标准：'+escapeHtml(stage.standards||'')+'</span></div><div class="rule-hint"><span>🔄 退回机制：'+escapeHtml(stage.returnRule||'')+'</span></div>'+body+'</div></div></div>';
+        document.body.insertAdjacentHTML('beforeend',html);
+        const el=document.getElementById(modalId);
+        el.querySelector('.modal-close-btn').onclick=function(){el.remove();};
+        el.onclick=function(e){ if(e.target===el) el.remove(); };
+    }
+
+    // 周一自动取数：页面打开时把 ready 的周数据带入正式判责
+    async function applyNewhireWeeklyAutoData(){
+        if (window._sopAutoLoading) return;
+        window._sopAutoLoading = true;
+        try {
+            var res = await fetch(SUPABASE_URL + '/rest/v1/app_data?select=value&key=eq.newhireWeeklyAutoData', {
+                headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+            });
+            var rows = await res.json();
+            if (!Array.isArray(rows) || !rows[0] || !rows[0].value) return;
+            var data = JSON.parse(rows[0].value || '{}');
+            var batches = Array.isArray(data) ? data : (data.batches || []);
+            var changed = false;
+            batches.forEach(function(batch){
+                if (!batch || batch.status !== 'ready') return;
+                (batch.students || []).forEach(function(st){
+                    var s = students.find(function(x){ return x.id === Number(st.id); });
+                    if (!s || !s.stageProgress) return;
+                    var sp = s.stageProgress;
+                    var week = Number(st.week);
+                    if (!week) return;
+                    if (!sp.weeklyVolume) sp.weeklyVolume = {};
+                    if (!sp.weeklyAttendance) sp.weeklyAttendance = {};
+                    if (!sp.weeklyEff) sp.weeklyEff = {};
+                    if (!sp.weeklyMis) sp.weeklyMis = {};
+                    if (!sp.weeklyAccuracy) sp.weeklyAccuracy = {};
+                    if (!sp.weeklySource) sp.weeklySource = {};
+                    if (sp.weeklySource[week] === 'manual') return;
+                    if (st.volume !== undefined && st.volume !== null) sp.weeklyVolume[week] = st.volume;
+                    if (st.attendance !== undefined && st.attendance !== null) sp.weeklyAttendance[week] = st.attendance;
+                    if (st.efficiency !== undefined && st.efficiency !== null) sp.weeklyEff[week] = st.efficiency;
+                    if (st.mistakes !== undefined && st.mistakes !== null) sp.weeklyMis[week] = st.mistakes;
+                    if (st.accuracy !== undefined && st.accuracy !== null) sp.weeklyAccuracy[week] = st.accuracy;
+                    sp.weeklySource[week] = 'auto';
+                    changed = true;
+                });
+            });
+            if (changed) {
+                if (isAdminMode()) saveToLocal();
+                renderFrontend();
+            }
+        } catch(e) {
+            console.warn('新人周数据带入失败：' + e.message);
+        } finally {
+            window._sopAutoLoading = false;
+        }
     }
 
     function renderFrontend(){
+        let _sopAutoAdvanced = false;
+        students.forEach(function(s){
+            if (!s || !s.stageProgress) return;
+            _sopSyncExamResults(s);
+            if (s.stage === 5 && STAGES_DETAIL[5].checkCompletion(s)) {
+                if (advanceStudentStage(s)) _sopAutoAdvanced = true;
+            }
+        });
+        if (_sopAutoAdvanced) { try { saveToLocal(); } catch(e) {} }
+        if (!window._sopAutoTried) { window._sopAutoTried = true; setTimeout(applyNewhireWeeklyAutoData, 500); }
         const container = document.getElementById('mainContent');
         const filtered = getFilteredStudents();
         const cityHtml = renderCityTabsHtml();
         let stagesHtml = `<div class="stages-grid">`;
-        for(let idx=0;idx<5;idx++){
+        for(let idx=0;idx<STAGES_DETAIL.length;idx++){
             const stageStudents = filtered.filter(s=>s.stage===idx && !s.graduatedToArchive);
-            const borderColor = ['#3b82f6','#8b5cf6','#f97316','#10b981','#ef4444'][idx];
+            const borderColor = ['#3b82f6','#8b5cf6','#f97316','#10b981','#ef4444','#0ea5e9','#ca8a04'][idx];
             let bodyHtml = '';
             if(stageStudents.length === 0){
                 bodyHtml = '<div class="empty-placeholder">暂无在培学员</div>';
             } else {
                 bodyHtml = stageStudents.map(s=>{
                     let metricsText = '';
-                    if(idx===0) metricsText = `📘理论:${s.stageProgress.theoryPassed?'✓':'✗'} 线上:${s.stageProgress.onlinePassed?'✓':'✗'} 实操:${s.stageProgress.practicalPassed?'✓':'✗'}`;
-                    else if(idx===1) metricsText = `👨‍🏫带教:${s.stageProgress.mentorComplete?'✓完成':'进行中'}`;
-                    else if(idx===2) metricsText = `📝全检:${s.stageProgress.fullCheckPassed?'✅通过':`❌${s.stageProgress.fullCheckAttempts}/3`}`;
-                    else if(idx===3) metricsText = `🎯模拟:${s.stageProgress.mockPassed?'✅通过':`❌${s.stageProgress.mockAttempts}/3`}`;
-                    else metricsText = `第${s.stageProgress.formalWeek}周 | 剩余${s.getStageRemainingDays()}天`;
+                    const sp=s.stageProgress||{};
+                    if(idx===0){ const p=(sp.stage1&&sp.stage1.pass)||{}; metricsText = `完成 ${['culture','materials','team','expectation','safetyOps','safetyGroup'].filter(k=>p[k]).length}/6`; }
+                    else if(idx===1){ const a=sp.stage2||{}; metricsText = `地图${a.mapRate||0}% · 线上${a.onlineScore||0} · 实操${a.practicalScore||0}`; }
+                    else if(idx===2){ const a=sp.stage3||{}; metricsText = `已完成 ${['responsibility','orderType','examPassed','appeal','shadow','repeat','cases','qa','review'].filter(k=>a[k]).length}/9`; }
+                    else if(idx===3) metricsText = `📝全检:${sp.fullCheckPassed?'✅通过':`❌${sp.fullCheckAttempts||0}/3`}`;
+                    else if(idx===4) metricsText = `🎯模拟:${sp.mockPassed?'✅通过':`❌${sp.mockAttempts||0}/3`}`;
+                    else if(idx===5){ const a=sp.stage6||{}; const t=a.tools||{}; let n=0; if(a.businessExamPassed)n++; if(a.practicalDocs)n++; if(a.accuracy)n++; if(a.appeal)n++; if(['split','warning','kb','yxt','dashboard'].every(k=>t[k]))n++; metricsText=`复核-品控 ${n}/5`; }
+                    else metricsText = `第${sp.formalWeek||1}周 | 剩余${s.getStageRemainingDays()}天`;
+                    const _remain = s.getStageRemainingDays();
                     return `<div class="student-item" data-sid="${s.id}" data-stageidx="${idx}">
-                        <img class="student-avatar" src="${s.avatar}" onerror="this.src='https://via.placeholder.com/44'">
+                        <img class="student-avatar" src="${getStudentAvatar(s)}">
                         <div class="student-info">
                             <div class="student-name">${s.name} (${s.site})</div>
                             <div class="metrics">${metricsText}</div>
+                            <div class="deadline-line" style="${_remain <= 0 ? 'color:#dc2626;font-weight:700;' : ''}">📅 纳期 ${getStageLimitDays(idx)} 天 · 剩余 ${_remain} 天</div>
                             ${renderStudentDeadlineLine(s, idx)}
                             <div class="smart-summary">${s.getStageStatusText(idx)}</div>
                         </div>
                     </div>`;
                 }).join('');
             }
-            stagesHtml += `<div class="stage-card"><div class="stage-header" style="border-bottom-color:${borderColor}"><div class="stage-name">${STAGES_DETAIL[idx].name}</div><div class="stage-sub"><span>${STAGES_DETAIL[idx].sub}</span><span class="student-count">👥 ${stageStudents.length}人</span></div></div><div class="stage-body">${bodyHtml}</div></div>`;
+            stagesHtml += `<div class="stage-card"><div class="stage-header" data-stage-info="${idx}" title="点击查看完整考核项目" style="border-bottom-color:${borderColor};cursor:pointer;"><div class="stage-name">${STAGES_DETAIL[idx].name}</div><div class="stage-sub"><span>${STAGES_DETAIL[idx].sub}</span><span class="student-count">👥 ${stageStudents.length}人</span></div></div><div class="stage-body">${bodyHtml}</div></div>`;
         }
         stagesHtml += `</div>`;
         const graduates = filtered.filter(s=>s.graduatedToArchive===true);
@@ -2707,6 +3476,13 @@
         let syncBadgeHtml = (()=>{var t=localStorage.getItem('trainee_data_sync_time');if(t){var d=new Date(t);var now=new Date();var diffMin=Math.floor((now-d)/60000);var diffStr=diffMin<1?'刚刚':(diffMin<60?diffMin+'分钟前':(diffMin<1440?Math.floor(diffMin/60)+'小时前':Math.floor(diffMin/1440)+'天前'));return `<span style="font-size:0.7rem;color:#27ae60;background:#e6f7e6;padding:4px 10px;border-radius:12px;white-space:nowrap;" title="上次同步: ${d.toLocaleString()}">☁️ 已同步 · ${diffStr}</span>`;}return '<span style="font-size:0.7rem;color:#f39c12;background:#fff8e1;padding:4px 10px;border-radius:12px;white-space:nowrap;">☁️ 未同步</span>';})();
         container.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;gap:6px;align-items:center;">${cityHtml}${syncBadgeHtml}</div><button id="frontendAdminBtn" class="admin-only" style="background:linear-gradient(135deg,#1f3a6b,#2a5298);color:white;border:none;padding:8px 16px;border-radius:20px;cursor:pointer;font-size:0.85rem;box-shadow:0 2px 8px rgba(31,58,107,0.25);">⚙️ 管理</button></div>` + stagesHtml + archiveHtml + panoramaHtml;
         
+        document.querySelectorAll('[data-stage-info]').forEach(el=>{
+            el.addEventListener('click',function(e){
+                e.stopPropagation();
+                showStageOverviewModal(parseInt(el.dataset.stageInfo));
+            });
+        });
+
         document.querySelectorAll('.student-item').forEach(el=>{
             el.addEventListener('click',(e)=>{
                 e.stopPropagation();
@@ -2724,6 +3500,7 @@
             unlockItems.forEach(item=>{
                 const newItem = item.cloneNode(true);
                 item.parentNode.replaceChild(newItem, item);
+                if(newItem.getAttribute('data-legacy')==='1') return;   // 旧 5 阶段档案只展示，不套新 7 阶段弹窗
                 newItem.addEventListener('click',(e)=>{
                     e.stopPropagation();
                     const stageIdx = parseInt(newItem.getAttribute('data-stageidx'));
@@ -2773,7 +3550,7 @@
             });
             stagesHtmlDetail+=`</div>`;
             const detailHtml = `<div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
-                <img src="${stu.avatar}" style="width:60px;height:60px;border-radius:50%;">
+                <img src="${getStudentAvatar(stu)}" style="width:60px;height:60px;border-radius:50%;">
                 <div><strong>${stu.name}</strong> ${stu.site}<br>📅 入职: ${isAdminMode() ? `<input type="date" id="joinDateInput" value="${stu.joinDate}" class="date-input">` : `<strong>${stu.joinDate || '—'}</strong>`} &nbsp; 📆 已学习: ${used}天<br>⏱️ 当前阶段剩余:${stu.getStageRemainingDays()}天</div>
                 <div><span class="badge-status">🎯 综合完成度: ${prog}%</span><br><span class="badge-status" style="background:#1f3a6b; color:white;">🏆 综合评分: ${totalScore}/100</span></div>
             </div>${stagesHtmlDetail}<div class="advice-text">💡 ${generateStageSuggestions(stu, stu.stage)}</div>`;
@@ -2805,7 +3582,7 @@
         const cityOpts = ['all'].concat(_siteList.map(s=>s.name));
         const cityLabels = ['🌍 全站点'].concat(_siteList.map(s=>(s.icon||'📍')+' '+s.name));
         let cityBtns = cityOpts.map((c,i)=>`<button class="city-btn ${currentCity===c?'active':''}" data-city="${escapeHtml(c)}">${escapeHtml(cityLabels[i])}</button>`).join('');
-        let tableRows = filtered.map(s=>`<tr><td><img class="fe-admin-avatar" data-id="${s.id}" src="${s.avatar}" style="width:36px;height:36px;border-radius:50%;cursor:pointer;border:2px solid #e2e8f0;" title="点击管理头像"></td><td>${s.name}</td><td>${s.site}</td><td>${s.joinDate}</td><td>阶段${s.stage+1}${s.graduatedToArchive?'🎓已毕业':''}</td><td><button class="action-btn edit-student" data-id="${s.id}">✏️ 编辑</button><button class="action-btn danger delete-student" data-id="${s.id}">🗑️ 删除</button></td></tr>`).join('');
+        let tableRows = filtered.map(s=>`<tr><td><img class="fe-admin-avatar" data-id="${s.id}" src="${getStudentAvatar(s)}" style="width:36px;height:36px;border-radius:50%;cursor:pointer;border:2px solid #e2e8f0;" title="点击管理头像"></td><td>${s.name}</td><td>${s.site}</td><td>${s.joinDate}</td><td>阶段${s.stage+1}${s.graduatedToArchive?'🎓已毕业':''}</td><td><button class="action-btn edit-student" data-id="${s.id}">✏️ 编辑</button><button class="action-btn danger delete-student" data-id="${s.id}">🗑️ 删除</button></td></tr>`).join('');
         const overlay = document.createElement('div');
         overlay.className = 'modal-overlay';
         overlay.style.display = 'flex';
@@ -2877,7 +3654,7 @@
     function showAvatarManageModal(studentId, parentOverlay) {
         const s = students.find(st => st.id === studentId);
         if(!s) return;
-        let currentAvatar = s.avatar;
+        let currentAvatar = getStudentAvatar(s);
         const avOverlay = document.createElement('div');
         avOverlay.className = 'modal-overlay';
         avOverlay.style.display = 'flex';
@@ -2891,7 +3668,7 @@
                 <input id="avUploadInput" type="file" accept="image/*" style="display:none;">
                 <div style="display:flex;gap:10px;justify-content:center;">
                     <button id="avUploadBtn" class="primary" style="border-radius:20px;padding:8px 20px;">📤 上传头像</button>
-                    <button id="avDeleteBtn" style="background:#fef2f2;border:1px solid #fecaca;color:#c0392b;padding:8px 20px;border-radius:20px;cursor:pointer;${currentAvatar ? '' : 'display:none;'}">🗑️ 删除头像</button>
+                    <button id="avDeleteBtn" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:8px 20px;border-radius:20px;cursor:pointer;">🔄 按名字生成</button>
                 </div>
             </div>
         </div>`;
@@ -2919,7 +3696,7 @@
             }
         });
         deleteBtn.addEventListener('click', () => {
-            currentAvatar = `https://randomuser.me/api/portraits/${Math.random()>0.5?'men':'women'}/${Math.floor(Math.random()*90)+1}.jpg`;
+            currentAvatar = makeNameAvatar(s.name);
             s.avatar = currentAvatar;
             saveToLocal();
             avOverlay.remove();
@@ -2996,11 +3773,13 @@
                 <div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;display:block;margin-bottom:4px;">邮箱（选填）</label><input id="addStuEmail" type="text" placeholder="未填则发卡片给徐行补录" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;"></div>
                 <div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;display:block;margin-bottom:4px;">初始阶段</label>
                     <select id="addStuStage" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;">
-                        <option value="0">阶段1：学习地图SOP</option>
-                        <option value="1">阶段2：师傅带教</option>
-                        <option value="2">阶段3：实操全检</option>
-                        <option value="3">阶段4：模拟判责</option>
-                        <option value="4">阶段5：正式判责</option>
+                        <option value="0">阶段一：初入转转 + 安全培训</option>
+                        <option value="1">阶段二：业务熟悉 + 质检标准学习</option>
+                        <option value="2">阶段三：复核业务与系统 + 跟岗带教</option>
+                        <option value="3">阶段四：全检实操</option>
+                        <option value="4">阶段五：模拟判责</option>
+                        <option value="5">阶段六：复核-品控</option>
+                        <option value="6">阶段七：正式判责</option>
                     </select>
                 </div>
                 <div id="addStuError" style="color:#c0392b;font-size:0.85rem;margin-bottom:8px;display:none;"></div>
@@ -3028,11 +3807,19 @@
         });
         avatarDelBtn.addEventListener('click', () => {
             uploadedAvatar = '';
-            avatarPreview.innerHTML = `<span style="font-size:2rem;color:#94a3b8;">📷</span>`;
-            avatarPreview.style.borderStyle = 'dashed';
-            avatarPreview.style.borderColor = '#cbd5e1';
+            const _n = document.getElementById('addStuName').value.trim();
+            avatarPreview.innerHTML = `<img src="${makeNameAvatar(_n)}" style="width:100%;height:100%;object-fit:cover;">`;
+            avatarPreview.style.borderStyle = 'solid';
+            avatarPreview.style.borderColor = '#27ae60';
             avatarDelBtn.style.display = 'none';
             avatarInput.value = '';
+        });
+        document.getElementById('addStuName').addEventListener('input', function(){
+            if (!uploadedAvatar) {
+                avatarPreview.innerHTML = `<img src="${makeNameAvatar(this.value.trim())}" style="width:100%;height:100%;object-fit:cover;">`;
+                avatarPreview.style.borderStyle = 'solid';
+                avatarPreview.style.borderColor = '#27ae60';
+            }
         });
         document.getElementById('addStuName').focus();
         document.getElementById('confirmAddStuBtn').addEventListener('click', () => {
@@ -3044,7 +3831,7 @@
             const errDiv = document.getElementById('addStuError');
             if(!name) { errDiv.textContent = '请输入学员姓名'; errDiv.style.display = 'block'; return; }
             if(!joinDate) { errDiv.textContent = '请选择入职日期'; errDiv.style.display = 'block'; return; }
-            const avatarUrl = uploadedAvatar || `https://randomuser.me/api/portraits/${Math.random()>0.5?'men':'women'}/${Math.floor(Math.random()*90)+1}.jpg`;
+            const avatarUrl = uploadedAvatar || '';
             const stu = new Student(nextId++, name, avatarUrl, joinDate, site);
             stu.stage = stage;
             students.push(stu);
@@ -3195,16 +3982,18 @@
         {
             id: 'newhire', title: '新人培养', icon: '🎓',
             jumps: [{ label: '仪表盘', target: 'dashboard' }, { label: '新人进度', target: 'frontend' }, { label: '纳期配置', target: 'admin:deadlineConfigDetail' }],
-            body: `<p>新人从入职到正式判责一共 5 个阶段；每个阶段有独立时限和通过标准。</p>
-<table class="ym-table"><thead><tr><th>阶段</th><th>默认时限</th><th>关键通过标准</th></tr></thead><tbody>
-<tr><td>1 理论学习</td><td>5 天</td><td>理论学习、线上考试、实操考试按纳期完成</td></tr>
-<tr><td>2 系统学习</td><td>5 天</td><td>曼哈顿 / 雅典娜 / 责任方详解 / 判责详解</td></tr>
-<tr><td>3 实操全检</td><td>2 天</td><td>50 台，通过率 ≥90%</td></tr>
-<tr><td>4 模拟判责</td><td>2 天</td><td>50 单，通过率 ≥90%</td></tr>
-<tr><td>5 正式判责</td><td>42 天</td><td>周人效 / 失误阶梯考核</td></tr>
+            body: `<p>新人从入职到正式判责一共 7 个阶段；每个阶段有独立纳期和通过标准。</p>
+<table class="ym-table"><thead><tr><th>阶段</th><th>默认纳期</th><th>关键通过标准</th></tr></thead><tbody>
+<tr><td>1 初入转转 + 安全培训</td><td>1 天</td><td>6 项完成；安全操作规范、复核组安全规范记录必传</td></tr>
+<tr><td>2 业务熟悉 + 质检标准学习</td><td>2 天</td><td>业务与大仓流程通过；学习地图 100%；线上/实操 ≥90</td></tr>
+<tr><td>3 复核业务与系统 + 跟岗带教</td><td>4 天</td><td>9 项通过；判责标准考试手机题库 20 题 ≥85</td></tr>
+<tr><td>4 全检实操</td><td>2 天</td><td>50 台，通过率 ≥90%，3 次机会</td></tr>
+<tr><td>5 模拟判责</td><td>2 天</td><td>50 单，通过率 ≥90%，3 次机会</td></tr>
+<tr><td>6 复核-品控</td><td>1 天</td><td>业务笔试、实操单据、复核准确率、工具操作、申诉质量 5 项全过</td></tr>
+<tr><td>7 正式判责</td><td>28 天</td><td>4 周周目标；第 4/6/7 周新人评估</td></tr>
 </tbody></table>
-<p><b>正式判责周目标：</b>前 3 周连续两周未达标会自动退回模拟判责；第 1–6 周人效 40 / 70 / 90 / 110 / 130 / 150，失误上限 10 / 7 / 6 / 5 / 5 / 5。</p>
-<div class="ym-note"><b>纳期怎么算：</b>阶段开始日 + 配置的第几天，不是按自然日平均分。到期当天和逾期后各提醒一次，发给品控负责人和学员本人。<b>入职日期是事实记录，不要为了调周期去改入职日期；调周期改阶段开始日。</b></div>`
+<p><b>正式判责周目标：</b>第 1–4 周人效 60 / 90 / 120 / 140，失误上限 10 / 8 / 5 / ≤4；第 4 周起失误 ≤4 或准确率 ≥99.5% 二选一。延长周沿用第 4 周目标；不再自动退回模拟判责。</p>
+<div class="ym-note"><b>纳期怎么算：</b>阶段开始日 + 配置天数，按自然日计算。到期未完成只提醒一次，发给学员本人和站点品控。<b>入职日期是事实记录，不要为了调周期去改入职日期；调周期改阶段开始日。</b></div>`
         },
         {
             id: 'learning', title: '学习地图', icon: '🗺️',
@@ -3350,8 +4139,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
-<div class="ym-note">最后核对：2026-12-04 · 适用版本：20261204.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
+<div class="ym-note">最后核对：2026-12-05 · 适用版本：20261205.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -3385,7 +4174,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261204.1 · 最后核对 2026-12-04</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261205.1 · 最后核对 2026-12-05</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -5108,11 +5897,12 @@ location.reload();</pre>
         var stu = new Student(o.id, o.name, o.avatar, o.joinDate, o.site);
         Object.assign(stu.stageProgress, o.stageProgress);
         stu.stage = o.stage;
+        stu.stageVersion = o.stageVersion || (o.graduatedToArchive ? 5 : 0);
         stu.graduatedToArchive = o.graduatedToArchive;
         stu.returnReason = o.returnReason || null;
         stu.graduatedDate = o.graduatedDate || null;
         stu.stageStartDate = o.stageStartDate || o.joinDate;
-        return stu;
+        return migrateStudentSop7(stu);
     }
     // 保存时同步影子记录。只在「这条真的变了」时才写 —— 一次保存通常只动一个人，
     //   所以多出来的写入通常只有 1 条（_syncFlush 把整批 key 合成一次 POST，不增加请求数）
@@ -5195,7 +5985,7 @@ location.reload();</pre>
                 //   后果：每次开页面，所有人的「阶段开始日期」都被抹成当天，「阶段剩余天数」永远显示满额。
                 //   （云端 4 人实测 stageStartDate 全是 2026-09-22；真值应为 2026-09-01。）
                 //   取不到就退回入职日 —— 任何情况下都绝不再用「今天」。
-                students=parsed.map(s=>{let stu=new Student(s.id,s.name,s.avatar,s.joinDate,s.site); Object.assign(stu.stageProgress,s.stageProgress); stu.stage=s.stage; stu.graduatedToArchive=s.graduatedToArchive; stu.returnReason=s.returnReason||null; stu.graduatedDate=s.graduatedDate||null; stu.stageStartDate=s.stageStartDate||s.joinDate; return stu;});
+                students=parsed.map(s=>{let stu=new Student(s.id,s.name,s.avatar,s.joinDate,s.site); Object.assign(stu.stageProgress,s.stageProgress); stu.stage=s.stage; stu.stageVersion=s.stageVersion||(s.graduatedToArchive?5:0); stu.graduatedToArchive=s.graduatedToArchive; stu.returnReason=s.returnReason||null; stu.graduatedDate=s.graduatedDate||null; stu.stageStartDate=s.stageStartDate||s.joinDate; return migrateStudentSop7(stu);});
                 nextId=Math.max(...students.map(s=>s.id),400)+1;
             }else{ initDefault(); }
         }else{
@@ -15670,51 +16460,43 @@ URL.revokeObjectURL(url);
             }
         }
         
-        // 统计各阶段数据
+        // 档案馆旧学员继续按旧 5 阶段算进度/总分；在培人员按 7 阶段
+        function _dashProgress(s) { return s.stageVersion === 5 ? getLegacyProgress(s) : s.getOverallProgress(); }
+        function _dashScore(s) { return s.stageVersion === 5 ? getLegacyTotalScore(s) : s.getTotalScore(); }
+
+        // 统计各阶段数据（7 阶段）
         const totalStudents = students.length;
-        let stage1Count=0,stage2Count=0,stage3Count=0,stage4Count=0,stage5Count=0;
-        let theoryPassed=0,onlinePassed=0,practicalPassed=0,fullCheckPassed=0,mockPassed=0;
+        const stageCounts = Array(STAGES_DETAIL.length).fill(0);
+        const completedCount = students.filter(s => s.graduatedToArchive && s.archiveStatus !== 'optimized').length;
         let totalProgress = 0;
         let activities = [];
-
         const activityKeys = new Set();
         students.forEach(s => {
-            const progress = s.getOverallProgress();
-            totalProgress += progress;
-            if(s.stage===0)stage1Count++;if(s.stage===1)stage2Count++;if(s.stage===2)stage3Count++;if(s.stage===3)stage4Count++;if(s.stage===4&&!s.graduatedToArchive)stage5Count++;
-            if(s.stageProgress.theoryPassed)theoryPassed++;if(s.stageProgress.onlinePassed)onlinePassed++;if(s.stageProgress.practicalPassed)practicalPassed++;
-            if(s.stageProgress.fullCheckPassed)fullCheckPassed++;if(s.stageProgress.mockPassed)mockPassed++;
-            
-            // 最近活动记录（使用 Set 做 O(1) 去重，替代 O(n) 的 activities.find）
-            if (s.stageProgress.theoryPassed && !activityKeys.has(s.name + '|theory')) {
-                activityKeys.add(s.name + '|theory');
-                activities.push({ name: s.name, type: 'theory', text: '完成理论学习', time: s.stageProgress.theoryDate || s.joinDate });
+            totalProgress += _dashProgress(s);
+            if (!s.graduatedToArchive && s.stage >= 0 && s.stage < stageCounts.length) stageCounts[s.stage]++;
+            let lastCompleted = -1;
+            const _activityStages = s.stageVersion === 5 ? LEGACY_STAGES_DETAIL : STAGES_DETAIL;
+            _activityStages.forEach((st, idx) => { if (st.checkCompletion(s)) lastCompleted = idx; });
+            if (lastCompleted >= 0) {
+                const key = s.name + '|stage' + lastCompleted;
+                if (!activityKeys.has(key)) {
+                    activityKeys.add(key);
+                    const st = _activityStages[lastCompleted];
+                    const short = st.name.split('、')[1] || st.name;
+                    activities.push({ name: s.name, type: 'stage' + lastCompleted, text: '完成' + short, time: s.graduatedDate || s.stageStartDate || s.joinDate });
+                }
             }
-            if (s.stageProgress.onlinePassed && !activityKeys.has(s.name + '|online')) {
-                activityKeys.add(s.name + '|online');
-                activities.push({ name: s.name, type: 'online', text: '通过线上考试', time: s.stageProgress.onlineDate || s.joinDate });
-            }
-            if (s.stageProgress.practicalPassed && !activityKeys.has(s.name + '|practical')) {
-                activityKeys.add(s.name + '|practical');
-                activities.push({ name: s.name, type: 'practical', text: '通过实操考试', time: s.stageProgress.practicalDate || s.joinDate });
-            }
-            if (s.stageProgress.fullCheckPassed && !activityKeys.has(s.name + '|fullCheck')) {
-                activityKeys.add(s.name + '|fullCheck');
-                activities.push({ name: s.name, type: 'fullCheck', text: '通过实操全检', time: s.stageProgress.fullCheckDate || s.joinDate });
-            }
-            if (s.stageProgress.mockPassed && !activityKeys.has(s.name + '|mock')) {
-                activityKeys.add(s.name + '|mock');
-                activities.push({ name: s.name, type: 'mock', text: '通过模拟判责', time: s.stageProgress.mockDate || s.joinDate });
-            }
-            if (s.stageProgress.graduatedFormal && !activityKeys.has(s.name + '|graduated')) {
+            if (s.graduatedToArchive && s.archiveStatus !== 'optimized' && !activityKeys.has(s.name + '|graduated')) {
                 activityKeys.add(s.name + '|graduated');
-                activities.push({ name: s.name, type: 'graduated', text: '完成全部培训', time: s.stageProgress.graduatedDate || s.joinDate });
+                activities.push({ name: s.name, type: 'graduated', text: '完成全部培训', time: s.graduatedDate || s.joinDate });
             }
         });
         
         // 按总分排序取前5名
-        const rankedStudents = [...students].sort((a, b) => b.getTotalScore() - a.getTotalScore()).slice(0, 5);
+        const rankedStudents = [...students].sort((a, b) => _dashScore(b) - _dashScore(a)).slice(0, 5);
         const avgProgress = totalStudents > 0 ? Math.round(totalProgress / totalStudents) : 0;
+        const stage2Passed = students.filter(s => STAGES_DETAIL[1].checkCompletion(s)).length;
+        const stage2Rate = totalStudents > 0 ? Math.round(stage2Passed / totalStudents * 100) : 0;
         
         // 统计卡片HTML
         const statCardsHtml = `
@@ -15726,13 +16508,13 @@ URL.revokeObjectURL(url);
                 <div class="stat-card-value">${totalStudents}</div>
                 <div class="stat-card-label">总学员数</div>
             </div>
-            <div class="stat-card" onclick="showDashboardDetail('theory', '理论通过学员', students.filter(s => STAGES_DETAIL[0].checkCompletion(s)))" style="cursor:pointer;">
+            <div class="stat-card" onclick="showDashboardDetail('theory', '阶段二通过学员', students.filter(s => STAGES_DETAIL[1].checkCompletion(s)))" style="cursor:pointer;">
                 <div class="stat-card-header">
                     <div class="stat-card-icon" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">📚</div>
-                    <span class="stat-card-trend up">↑ ${totalStudents > 0 ? Math.round(stage1Count / totalStudents * 100) : 0}%</span>
+                    <span class="stat-card-trend up">↑ ${stage2Rate}%</span>
                 </div>
-                <div class="stat-card-value" style="color:${getDashboardProgressColor(totalStudents > 0 ? stage1Count / totalStudents * 100 : 0)}">${Math.round(totalStudents > 0 ? stage1Count / totalStudents * 100 : 0)}%</div>
-                <div class="stat-card-label">理论通过率</div>
+                <div class="stat-card-value" style="color:${getDashboardProgressColor(stage2Rate)}">${stage2Rate}%</div>
+                <div class="stat-card-label">阶段二通过率</div>
             </div>
             <div class="stat-card" onclick="showDashboardDetail('progress', '各阶段学员分布', null, true)" style="cursor:pointer;">
                 <div class="stat-card-header">
@@ -15742,12 +16524,12 @@ URL.revokeObjectURL(url);
                 <div class="stat-card-value" style="color:${getDashboardProgressColor(avgProgress)}">${avgProgress}%</div>
                 <div class="stat-card-label">平均完成进度</div>
             </div>
-            <div class="stat-card" onclick="showDashboardDetail('graduated', '已完成培训学员', students.filter(s => s.graduatedToArchive))" style="cursor:pointer;">
+            <div class="stat-card" onclick="showDashboardDetail('graduated', '已完成培训学员', students.filter(s => s.graduatedToArchive && s.archiveStatus !== 'optimized'))" style="cursor:pointer;">
                 <div class="stat-card-header">
                     <div class="stat-card-icon" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">🏆</div>
                     <span class="stat-card-trend up">+3</span>
                 </div>
-                <div class="stat-card-value">${stage5Count}</div>
+                <div class="stat-card-value">${completedCount}</div>
                 <div class="stat-card-label">已完成培训</div>
             </div>
         `;
@@ -15779,13 +16561,13 @@ URL.revokeObjectURL(url);
         } else {
             rankedStudents.forEach((s, idx) => {
                 const rankClass = idx === 0 ? 'rank1' : idx === 1 ? 'rank2' : idx === 2 ? 'rank3' : 'rank-other';
-                const progress = s.getOverallProgress();
+                const progress = _dashProgress(s);
                 rankHtml += `
                     <li class="rank-item">
                         <div class="rank-badge ${rankClass}">${idx + 1}</div>
                         <div class="rank-info">
                             <div class="rank-name">${s.name}</div>
-                            <div class="rank-score">进度 ${Math.round(progress)}% | 总分 ${s.getTotalScore()}</div>
+                            <div class="rank-score">进度 ${Math.round(progress)}% | 总分 ${_dashScore(s)}</div>
                         </div>
                     </li>`;
             });
@@ -15805,53 +16587,27 @@ URL.revokeObjectURL(url);
             <div class="dashboard-row">
                 <div class="report-box">
                     <div class="report-title">📈 培训进度概览</div>
-                    <div style="margin-top:16px;">
-                        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-                            <span style="color:#5e6f8d;">阶段一：理论学习</span>
-                            <span style="font-weight:600;color:#1f3a6b;">${stage1Count}/${totalStudents}人</span>
-                        </div>
-                        <div style="background:#eef2f6;border-radius:8px;height:12px;overflow:hidden;">
-                            <div style="background:${getDashboardProgressColor(totalStudents > 0 ? stage1Count / totalStudents * 100 : 0)};height:100%;width:${totalStudents > 0 ? stage1Count / totalStudents * 100 : 0}%;border-radius:8px;"></div>
-                        </div>
-                    </div>
-                    <div style="margin-top:16px;">
-                        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-                            <span style="color:#5e6f8d;">阶段二：师傅带教</span>
-                            <span style="font-weight:600;color:#1f3a6b;">${stage2Count}/${totalStudents}人</span>
-                        </div>
-                        <div style="background:#eef2f6;border-radius:8px;height:12px;overflow:hidden;">
-                            <div style="background:${getDashboardProgressColor(totalStudents > 0 ? stage2Count / totalStudents * 100 : 0)};height:100%;width:${totalStudents > 0 ? stage2Count / totalStudents * 100 : 0}%;border-radius:8px;"></div>
-                        </div>
-                    </div>
-                    <div style="margin-top:16px;">
-                        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-                            <span style="color:#5e6f8d;">阶段三：实操全检</span>
-                            <span style="font-weight:600;color:#1f3a6b;">${stage3Count}/${totalStudents}人</span>
-                        </div>
-                        <div style="background:#eef2f6;border-radius:8px;height:12px;overflow:hidden;">
-                            <div style="background:${getDashboardProgressColor(totalStudents > 0 ? stage3Count / totalStudents * 100 : 0)};height:100%;width:${totalStudents > 0 ? stage3Count / totalStudents * 100 : 0}%;border-radius:8px;"></div>
-                        </div>
-                    </div>
-                    <div style="margin-top:16px;">
-                        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-                            <span style="color:#5e6f8d;">阶段四：模拟判责</span>
-                            <span style="font-weight:600;color:#1f3a6b;">${stage4Count}/${totalStudents}人</span>
-                        </div>
-                        <div style="background:#eef2f6;border-radius:8px;height:12px;overflow:hidden;">
-                            <div style="background:${getDashboardProgressColor(totalStudents > 0 ? stage4Count / totalStudents * 100 : 0)};height:100%;width:${totalStudents > 0 ? stage4Count / totalStudents * 100 : 0}%;border-radius:8px;"></div>
-                        </div>
-                    </div>
+                    ${STAGES_DETAIL.map(function(st, idx) {
+                        var _c = stageCounts[idx] || 0;
+                        var _p = totalStudents > 0 ? Math.round(_c / totalStudents * 100) : 0;
+                        return '<div style="margin-top:16px;">' +
+                            '<div style="display:flex;justify-content:space-between;margin-bottom:8px;">' +
+                            '<span style="color:#5e6f8d;">' + (idx + 1) + '. ' + (st.name.split('、')[1] || st.name) + '</span>' +
+                            '<span style="font-weight:600;color:#1f3a6b;">' + _c + '/' + totalStudents + '人</span>' +
+                            '</div><div style="background:#eef2f6;border-radius:8px;height:12px;overflow:hidden;">' +
+                            '<div style="background:' + getDashboardProgressColor(_p) + ';height:100%;width:' + _p + '%;border-radius:8px;"></div></div></div>';
+                    }).join('')}
                     <div style="margin-top:16px;">
                         <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
                             <span style="color:#5e6f8d;">完成培训</span>
-                            <span style="font-weight:600;color:#1f3a6b;">${stage5Count}/${totalStudents}人</span>
+                            <span style="font-weight:600;color:#1f3a6b;">${completedCount}/${totalStudents}人</span>
                         </div>
                         <div style="background:#eef2f6;border-radius:8px;height:12px;overflow:hidden;">
-                            <div style="background:${getDashboardProgressColor(totalStudents > 0 ? stage5Count / totalStudents * 100 : 0)};height:100%;width:${totalStudents > 0 ? stage5Count / totalStudents * 100 : 0}%;border-radius:8px;"></div>
+                            <div style="background:${getDashboardProgressColor(totalStudents > 0 ? completedCount / totalStudents * 100 : 0)};height:100%;width:${totalStudents > 0 ? completedCount / totalStudents * 100 : 0}%;border-radius:8px;"></div>
                         </div>
                     </div>
                 </div>
-                
+
                 <div class="report-box">
                     <div class="report-title">🏆 完成进度排行</div>
                     <ul class="rank-list">
@@ -15882,11 +16638,13 @@ URL.revokeObjectURL(url);
                     <div class="report-title">📊 各阶段在培人数</div>
                     <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;">
                         ${[
-                            {name:'理论学习',stage:0,color:'#667eea'},
-                            {name:'师傅带教',stage:1,color:'#11998e'},
-                            {name:'实操全检',stage:2,color:'#f093fb'},
-                            {name:'模拟判责',stage:3,color:'#4facfe'},
-                            {name:'正式带教',stage:4,color:'#ffd700'}
+                            {name:'初入+安全',stage:0,color:'#667eea'},
+                            {name:'业务+标准',stage:1,color:'#8b5cf6'},
+                            {name:'系统+带教',stage:2,color:'#f97316'},
+                            {name:'全检实操',stage:3,color:'#10b981'},
+                            {name:'模拟判责',stage:4,color:'#ef4444'},
+                            {name:'复核-品控',stage:5,color:'#0ea5e9'},
+                            {name:'正式判责',stage:6,color:'#ca8a04'}
                         ].map(s => {
                             const count = students.filter(st => st.stage === s.stage && !st.graduatedToArchive).length;
                             return `<div style="flex:1;min-width:80px;background:#f8fafc;border:1px solid ${s.color}33;border-radius:12px;padding:12px;text-align:center;">
@@ -15969,7 +16727,7 @@ URL.revokeObjectURL(url);
                         <h4 style="margin:0 0 12px 0;color:#1f3a6b;">${getSiteIcon(city)} ${city} - ${cityStudents.length}人</h4>
                         ${cityStudents.length === 0 ? '<div style="color:#94a3b8;">暂无学员</div>' : `<table style="width:100%;font-size:0.85rem;">
                             <thead><tr style="border-bottom:1px solid #eef2f6;"><th style="padding:8px;text-align:left;">姓名</th><th style="padding:8px;text-align:left;">阶段</th><th style="padding:8px;text-align:left;">进度</th></tr></thead>
-                            <tbody>${cityStudents.slice(0,10).map(s => `<tr style="border-bottom:1px solid #eef2f6;"><td style="padding:8px;">${s.name}</td><td style="padding:8px;">${s.graduatedToArchive ? '🎓已毕业' : '阶段' + (s.stage + 1)}</td><td style="padding:8px;">${Math.round(s.getOverallProgress())}%</td></tr>`).join('')}</tbody>
+                            <tbody>${cityStudents.slice(0,10).map(s => `<tr style="border-bottom:1px solid #eef2f6;"><td style="padding:8px;">${s.name}</td><td style="padding:8px;">${s.graduatedToArchive ? '🎓已毕业' : '阶段' + (s.stage + 1)}</td><td style="padding:8px;">${Math.round(_dashProgress(s))}%</td></tr>`).join('')}</tbody>
                         </table>${cityStudents.length > 10 ? `<div style="text-align:center;color:#94a3b8;margin-top:8px;">...还有${cityStudents.length - 10}人</div>` : ''}`}
                     </div>`;
                 }).join('')}
@@ -15977,16 +16735,18 @@ URL.revokeObjectURL(url);
         } else if (showStages) {
             // 各阶段分布详情
             const stageStats = [
-                { name: '阶段一：理论学习', stage: 0, icon: '📚', color: '#667eea' },
-                { name: '阶段二：师傅带教', stage: 1, icon: '👨‍🏫', color: '#11998e' },
-                { name: '阶段三：实操全检', stage: 2, icon: '🔧', color: '#f093fb' },
-                { name: '阶段四：模拟判责', stage: 3, icon: '🎯', color: '#4facfe' },
-                { name: '阶段五：正式带教', stage: 4, icon: '📋', color: '#ffd700' },
+                { name: '阶段一：初入+安全', stage: 0, icon: '🛡️', color: '#667eea' },
+                { name: '阶段二：业务+标准', stage: 1, icon: '📚', color: '#8b5cf6' },
+                { name: '阶段三：系统+带教', stage: 2, icon: '👨‍🏫', color: '#f97316' },
+                { name: '阶段四：全检实操', stage: 3, icon: '🔧', color: '#10b981' },
+                { name: '阶段五：模拟判责', stage: 4, icon: '🎯', color: '#ef4444' },
+                { name: '阶段六：复核-品控', stage: 5, icon: '🔍', color: '#0ea5e9' },
+                { name: '阶段七：正式判责', stage: 6, icon: '📋', color: '#ca8a04' },
                 { name: '已完成培训', name2: 'graduated', icon: '🏆', color: '#10b981' }
             ];
             content = `<div style="padding:20px;">
                 ${stageStats.map(s => {
-                    const list = s.name2 === 'graduated' ? students.filter(st => st.graduatedToArchive) : students.filter(st => st.stage === s.stage && !st.graduatedToArchive);
+                    const list = s.name2 === 'graduated' ? students.filter(st => st.graduatedToArchive && st.archiveStatus !== 'optimized') : students.filter(st => st.stage === s.stage && !st.graduatedToArchive);
                     return `<div style="background:${s.color}11;border-radius:16px;padding:16px;margin-bottom:12px;">
                         <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
                             <span style="font-size:1.2rem;">${s.icon}</span>
@@ -16016,7 +16776,7 @@ URL.revokeObjectURL(url);
                                 <th style="padding:10px;text-align:left;color:#1f3a6b;">进度</th>
                             </tr>
                         </thead>
-                        <tbody>${dataList.map(s => `<tr style="border-bottom:1px solid #eef2f6;"><td style="padding:10px;">${s.name}</td><td style="padding:10px;">${s.site}</td><td style="padding:10px;">${s.joinDate}</td><td style="padding:10px;">${s.graduatedToArchive ? '🎓已毕业' : '阶段' + (s.stage + 1)}</td><td style="padding:10px;">${Math.round(s.getOverallProgress())}%</td></tr>`).join('')}</tbody>
+                        <tbody>${dataList.map(s => `<tr style="border-bottom:1px solid #eef2f6;"><td style="padding:10px;">${s.name}</td><td style="padding:10px;">${s.site}</td><td style="padding:10px;">${s.joinDate}</td><td style="padding:10px;">${s.graduatedToArchive ? '🎓已毕业' : '阶段' + (s.stage + 1)}</td><td style="padding:10px;">${Math.round(_dashProgress(s))}%</td></tr>`).join('')}</tbody>
                     </table>
                 </div>`;
             }
@@ -28059,6 +28819,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
             questions = exam.questions || [];
         }
         exam.status = 'in_progress';
+        exam.inProgress = true;
         exam.startedAt = new Date().toISOString();
         exam.timeLimit = exam.timeLimit || 30;
         saveExamHistory(history);
@@ -28398,6 +29159,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         exam.attempts = (exam.attempts || 0) + 1;
         exam.score = score;
         exam.maxAttempts = exam.maxAttempts || 2;
+        exam.inProgress = false;
         if (passed || exam.attempts >= exam.maxAttempts) exam.status = 'completed';
         saveExamHistory(history);
 
@@ -30973,13 +31735,13 @@ updateAdminUI();
     function showEditStudentModal(sid, parentOverlay) {
         var stu = students.find(function(s) { return s.id === sid; });
         if (!stu) { alert('学员不存在'); return; }
-        var uploadedAvatar = stu.avatar || '';
+        var uploadedAvatar = isDefaultAvatar(stu.avatar) ? '' : stu.avatar;
         var editOverlay = document.createElement('div');
         editOverlay.className = 'modal-overlay';
         editOverlay.style.display = 'flex';
         editOverlay.style.zIndex = '10001';
-        var avaHtml = uploadedAvatar ? '<img src="' + uploadedAvatar + '" style="width:100%;height:100%;object-fit:cover;">' : '<span style="font-size:2rem;color:#94a3b8;">📷</span>';
-        var delStyle = uploadedAvatar ? 'inline-block' : 'none';
+        var avaHtml = uploadedAvatar ? '<img src="' + uploadedAvatar + '" style="width:100%;height:100%;object-fit:cover;">' : '<img src="' + makeNameAvatar(stu.name) + '" style="width:100%;height:100%;object-fit:cover;">';
+        var delStyle = 'inline-block';
         var siteOptionsHtml = getEnabledSites().map(function(s) {
             return '<option value="' + escapeHtml(s.name) + '"' + (stu.site === s.name ? ' selected' : '') + '>' + escapeHtml((s.icon || '📍') + ' ' + s.name) + '</option>';
         }).join('');
@@ -30991,7 +31753,7 @@ updateAdminUI();
                     '<div id="editStuAvatarPreview" style="width:80px;height:80px;border-radius:50%;background:#e2e8f0;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:3px solid #27ae60;cursor:pointer;">' + avaHtml + '</div>' +
                     '<input id="editStuAvatarInput" type="file" accept="image/*" style="display:none;">' +
                     '<div style="font-size:0.8rem;color:#94a3b8;">点击更换头像（选填）</div>' +
-                    '<button id="editStuAvatarDelBtn" style="display:' + delStyle + ';background:#fef2f2;border:1px solid #fecaca;color:#c0392b;padding:2px 10px;border-radius:12px;font-size:0.75rem;cursor:pointer;margin-top:4px;">🗑️ 移除头像</button>' +
+                    '<button id="editStuAvatarDelBtn" style="display:' + delStyle + ';background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:2px 10px;border-radius:12px;font-size:0.75rem;cursor:pointer;margin-top:4px;">🔄 按名字生成</button>' +
                 '</div>' +
                 '<div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;">姓名 *</label><input id="editStuName" type="text" value="' + escapeHtml(stu.name) + '" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;"></div>' +
                 '<div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;">站点 *</label><select id="editStuSite" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;">' +
@@ -30999,11 +31761,13 @@ updateAdminUI();
                 '</select></div>' +
                 '<div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;">入职日期</label><input id="editStuJoinDate" type="date" value="' + (stu.joinDate || '') + '" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;"></div>' +
                 '<div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;">初始阶段</label><select id="editStuStage" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;">' +
-                    '<option value="0"' + selStg(0) + '>阶段1：学习地图SOP</option>' +
-                    '<option value="1"' + selStg(1) + '>阶段2：师傅带教</option>' +
-                    '<option value="2"' + selStg(2) + '>阶段3：实操全检</option>' +
-                    '<option value="3"' + selStg(3) + '>阶段4：模拟判责</option>' +
-                    '<option value="4"' + selStg(4) + '>阶段5：正式判责</option>' +
+                    '<option value="0"' + selStg(0) + '>阶段一：初入转转 + 安全培训</option>' +
+                    '<option value="1"' + selStg(1) + '>阶段二：业务熟悉 + 质检标准学习</option>' +
+                    '<option value="2"' + selStg(2) + '>阶段三：复核业务与系统 + 跟岗带教</option>' +
+                    '<option value="3"' + selStg(3) + '>阶段四：全检实操</option>' +
+                    '<option value="4"' + selStg(4) + '>阶段五：模拟判责</option>' +
+                    '<option value="5"' + selStg(5) + '>阶段六：复核-品控</option>' +
+                    '<option value="6"' + selStg(6) + '>阶段七：正式判责</option>' +
                 '</select></div>' +
                 '<div id="editStuError" style="color:#c0392b;font-size:0.85rem;margin-bottom:8px;display:none;"></div>' +
                 '<div style="text-align:right;"><button id="confirmEditStuBtn" class="primary" style="padding:10px 30px;border-radius:30px;">💾 保存修改</button></div>' +
@@ -31015,6 +31779,13 @@ updateAdminUI();
         var ai = document.getElementById('editStuAvatarInput');
         var ad = document.getElementById('editStuAvatarDelBtn');
         ap.addEventListener('click', function() { ai.click(); });
+        document.getElementById('editStuName').addEventListener('input', function(){
+            if (!uploadedAvatar) {
+                ap.innerHTML = '<img src="' + makeNameAvatar(this.value.trim()) + '" style="width:100%;height:100%;object-fit:cover;">';
+                ap.style.borderStyle = 'solid';
+                ap.style.borderColor = '#27ae60';
+            }
+        });
         ai.addEventListener('change', function() {
             if (this.files && this.files[0]) {
                 compressAvatar(this.files[0], function(d) {
@@ -31028,10 +31799,11 @@ updateAdminUI();
         });
         ad.addEventListener('click', function() {
             uploadedAvatar = '';
-            ap.innerHTML = '<span style="font-size:2rem;color:#94a3b8;">📷</span>';
-            ap.style.borderStyle = 'dashed';
-            ap.style.borderColor = '#cbd5e1';
-            ad.style.display = 'none';
+            var _n = document.getElementById('editStuName').value.trim();
+            ap.innerHTML = '<img src="' + makeNameAvatar(_n) + '" style="width:100%;height:100%;object-fit:cover;">';
+            ap.style.borderStyle = 'solid';
+            ap.style.borderColor = '#27ae60';
+            ad.style.display = 'inline-block';
             ai.value = '';
         });
         document.getElementById('editStuName').focus();
@@ -31049,6 +31821,7 @@ updateAdminUI();
             stu.joinDate = joinDate;
             stu.stage = stage;
             if (uploadedAvatar) stu.avatar = uploadedAvatar;
+            else if (_eb.name !== name || isDefaultAvatar(stu.avatar)) stu.avatar = makeNameAvatar(name);
             saveToLocal();
             var _chg = [];
             if (_eb.name !== name) _chg.push('姓名 ' + _eb.name + '→' + name);
