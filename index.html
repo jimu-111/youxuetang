@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261205.1">
+    <meta name="yxt-ver" content="20261206.1">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -2063,7 +2063,7 @@
 
     // ==================== 纳期配置（2026-11-21）====================
     // 统一规则：纳期 = 阶段开始日 + 第几天；管理后台可改天数，不用改代码。
-    // 2026-12-04：7 阶段纳期；只保留阶段级纳期，不配检查项偏移
+    // 2026-12-06：7 阶段纳期；只保留阶段级纳期，不配检查项偏移
     var DEADLINE_CONFIG_KEY = 'newhireDeadlineConfigV2';
     var DEFAULT_DEADLINE_CONFIG = {
         version: 2,
@@ -2083,7 +2083,7 @@
             if (raw) {
                 var c = JSON.parse(raw);
                 if (c && c.stages && typeof c.stages === 'object') {
-                    var out = { version: 1, stages: {} };
+                    var out = { version: 2, stages: {} };
                     Object.keys(DEFAULT_DEADLINE_CONFIG.stages).forEach(function(sid) {
                         var def = DEFAULT_DEADLINE_CONFIG.stages[sid];
                         var cur = c.stages[sid] || {};
@@ -2108,7 +2108,7 @@
     }
     function saveDeadlineConfig(cfg) {
         var c = cfg && cfg.stages ? cfg : DEFAULT_DEADLINE_CONFIG;
-        localStorage.setItem(DEADLINE_CONFIG_KEY, JSON.stringify({ version: 1, stages: c.stages }));
+        localStorage.setItem(DEADLINE_CONFIG_KEY, JSON.stringify({ version: 2, stages: c.stages }));
     }
     function getStageDeadlineConfig(stageId) {
         var cfg = getDeadlineConfig();
@@ -4017,7 +4017,7 @@
         {
             id: 'training', title: '培训资料与案例推送', icon: '📚',
             jumps: [{ label: '案例库', target: 'caseLibrary' }, { label: '知识库', target: 'knowledgeBase' }, { label: '培训案例表', target: 'admin:docsDetail' }],
-            body: `<h3>案例库</h3><ul><li>案例从飞书「培训案例表」同步：周一/三/五/日 9:00；页面也可手动导入。</li><li>案例包括问题描述、正确方向、问题照片、方向照片/示例照片；图片可存 Cloudflare KV。</li><li>管理员可按案例生成判断/单选/多选题，经过人工审核后进入培训题库。</li></ul>
+            body: `<h3>案例库</h3><ul><li>案例以飞书「培训案例表」为唯一数据源：周一/三/五/日 9:00 自动同步；源表新增→页面新增、源表修改→页面覆盖、源表删除→页面删除，网页手改不再保留；页面手动案例必须先补进源表。</li><li>案例包括问题描述、正确方向、问题照片、方向照片/示例照片；图片可存 Cloudflare KV。</li><li>管理员可按案例生成判断/单选/多选题，经过人工审核后进入培训题库。</li></ul>
 <h3>培训案例推送</h3><ul><li><b>通道①按失误次数：</b>同一个人、同一站点、所选周内失误 <b>≥6 次</b>才进入推送名单；收件人=站点品控+本人。</li><li><b>通道②按失误类别：</b>类别失误少于 <b>3 条</b>整类不推；每站目标 <b>20 条</b>案例，最低 <b>16 条</b>；收件人由管理员手动选。</li><li>培训课件按页展示，滚到底并停留 5 秒后才能下一页；末页有测验，一次补考、错 1 题以内算通过。</li></ul>
 <h3>知识库</h3><ul><li>质检标准库由飞书表驱动，每天 9:00 同步；10 个品类卡片，页面只读。</li><li>其他知识库管理员可增删改、排序；游客只读。</li></ul>`
         },
@@ -4044,7 +4044,7 @@
 <tr><td>邮箱管理</td><td>人员与站点以飞书通讯录为准；每周一/四/日 10:00 自动同步四个复核组 + 部直属（质量运营组不写，许伟明例外）；已标记离职的人不再同步；保存时先写飞书表，再写云端/本地。</td></tr>
 <tr><td>人员管理</td><td>只读，跟随邮箱管理自动变化。</td></tr>
 <tr><td>站点配置</td><td>维护站点名称、图标、颜色、品控负责人；所有模块动态读取。</td></tr>
-<tr><td>纳期配置</td><td>改阶段时限和每个检查项的纳期天数，不用改代码。</td></tr>
+<tr><td>纳期配置</td><td>改 7 个阶段的整体纳期天数（自然日），阶段内不拆项；到期未完成只提醒一次，发给学员+品控。</td></tr>
 <tr><td>判责量同步</td><td>查看每日判责量、手动同步；最新日期指针只前进不后退。</td></tr>
 <tr><td>审计日志</td><td>记录管理员敏感操作，页面保留上限 200 条。</td></tr>
 <tr><td>文档与云端</td><td>飞书文档、Supabase/Cloudflare、GitHub 自动化入口；飞书文档可在页内打开。</td></tr>
@@ -4139,8 +4139,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
-<div class="ym-note">最后核对：2026-12-05 · 适用版本：20261205.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
+<div class="ym-note">最后核对：2026-12-06 · 适用版本：20261206.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4174,7 +4174,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261205.1 · 最后核对 2026-12-05</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261206.1 · 最后核对 2026-12-06</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4420,7 +4420,7 @@ location.reload();</pre>
             <!-- 纳期配置详情 -->
             <div id="deadlineConfigDetail" class="report-box" style="display:none;margin-top:16px;">
                 <div class="report-title" style="display:flex;justify-content:space-between;align-items:center;">📅 纳期配置 <span style="font-size:0.7rem;color:#94a3b8;cursor:pointer;" onclick="toggleAdminDetail('deadlineConfigDetail')">收起 ▲</span></div>
-                <p style="color:#64748b;font-size:0.85rem;margin:8px 0 12px;">按「阶段开始日 + 第几天」自动算纳期；阶段时限也在这里改。保存后新人进度、阶段弹窗和飞书提醒都按这份配置走。</p>
+                <p style="color:#64748b;font-size:0.85rem;margin:8px 0 12px;">7 个阶段按「阶段开始日 + 自然日」计算纳期；阶段整体时限在这里改。保存后新人进度、阶段弹窗和纳期提醒都按这份配置走。</p>
                 <div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap;">
                     <button id="saveDeadlineConfigBtn" class="primary" style="background:#27ae60;border-radius:20px;padding:6px 20px;">💾 保存纳期配置</button>
                     <button id="resetDeadlineConfigBtn" style="background:#fef3c7;border:1px solid #f59e0b;color:#b45309;padding:6px 16px;border-radius:8px;cursor:pointer;font-size:0.8rem;">↩ 恢复默认</button>
@@ -4437,7 +4437,7 @@ location.reload();</pre>
                         <tbody id="deadlineConfigBody"></tbody>
                     </table>
                 </div>
-                <p style="color:#94a3b8;font-size:0.72rem;margin:8px 0 0;">纳期必须小于等于阶段时限；到期当天和逾期后各提醒一次，发给品控负责人和学员本人。</p>
+                <p style="color:#94a3b8;font-size:0.72rem;margin:8px 0 0;">阶段到期未完成只提醒一次，发给学员本人和站点品控；档案馆旧学员不参与当前纳期提醒。</p>
             </div>
             <!-- 飞书文档与云端入口 -->
             <div id="docsDetail" class="report-box" style="display:none;margin-top:16px;">
@@ -4806,10 +4806,10 @@ location.reload();</pre>
             }
             var dcc = document.getElementById('deadlineConfigCount'), dcb = document.getElementById('deadlineConfigBadge');
             if (dcc) {
-                var dcfg = getDeadlineConfig(), dn = 0;
-                Object.keys(dcfg.stages).forEach(function(sid) { dn += (dcfg.stages[sid].items || []).length; });
+                var dcfg = getDeadlineConfig();
+                var dn = Object.keys(dcfg.stages).length;
                 dcc.textContent = dn || '0';
-                if (dcb) dcb.textContent = '项';
+                if (dcb) dcb.textContent = '阶段';
             }
             var authCard = document.getElementById('authConfigCard');
             if (authCard) authCard.style.display = isSuperAuthUser() ? '' : 'none';
@@ -5151,10 +5151,11 @@ location.reload();</pre>
             if (!tbody) return;
             var cfg = getDeadlineConfig();
             var html = '';
-            for (var sid = 0; sid <= 4; sid++) {
+            for (var sid = 0; sid < STAGES_DETAIL.length; sid++) {
                 var stage = STAGES_DETAIL[sid];
                 var sc = cfg.stages[String(sid)] || { limitDays: 1, items: [] };
-                var items = sc.items && sc.items.length ? sc.items : [{ key: 'item', label: '项目', offsetDays: 0 }];
+                var hasItems = !!(sc.items && sc.items.length);
+                var items = hasItems ? sc.items : [{ key: '__stage__', label: '阶段整体（不拆分项）', offsetDays: sc.limitDays }];
                 items.forEach(function(it, idx) {
                     html += '<tr>';
                     if (idx === 0) {
@@ -5164,7 +5165,11 @@ location.reload();</pre>
                     if (idx === 0) {
                         html += '<td rowspan="' + items.length + '" style="border:1px solid #eef2f6;padding:6px;text-align:center;"><input type="number" class="dc-limit" data-stage="' + sid + '" value="' + sc.limitDays + '" min="1" max="365" style="width:70px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;"></td>';
                     }
-                    html += '<td style="border:1px solid #eef2f6;padding:6px;text-align:center;"><input type="number" class="dc-offset" data-stage="' + sid + '" data-key="' + escapeHtml(it.key) + '" value="' + it.offsetDays + '" min="0" max="365" style="width:70px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;"></td>';
+                    if (it.key === '__stage__') {
+                        html += '<td style="border:1px solid #eef2f6;padding:6px;text-align:center;color:#94a3b8;">按阶段整体</td>';
+                    } else {
+                        html += '<td style="border:1px solid #eef2f6;padding:6px;text-align:center;"><input type="number" class="dc-offset" data-stage="' + sid + '" data-key="' + escapeHtml(it.key) + '" value="' + it.offsetDays + '" min="0" max="365" style="width:70px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;"></td>';
+                    }
                     html += '</tr>';
                 });
             }
@@ -16950,8 +16955,8 @@ URL.revokeObjectURL(url);
     // ==================== 优学堂的功能与权限 ====================
     const YXG_MODULES = [
         { icon: '🎓', name: '新人培养', pages: [
-            { name: '仪表盘', desc: '新人培训进度、完成率、学员分布、各阶段在培人数及最新动态的综合概览。', features: ['培训进度、完成率、站点分布一屏看', '点学员卡片查看培训档案', '阶段人数和最新动态实时更新'], guest: '只读', admin: '只读', detail: '游客和管理员都只能查看，不改数据。' },
-            { name: '新人进度', desc: '按站点查看各培训阶段详情，集中展示学员信息、培训档案与纳期状态。', features: ['按站点切换各培训阶段', '看每周人效、失误、出勤和达标情况', '纳期状态与掉队预警'], guest: '只读', admin: '编辑', detail: '游客看名单和档案；管理员可录入、改阶段、归档、退回。' }
+            { name: '仪表盘', desc: '新人 SOP 7 阶段培训进度、完成率、学员分布、各阶段在培人数及最新动态的综合概览。', features: ['7 阶段培训进度、完成率、站点分布一屏看', '点学员卡片查看培训档案', '阶段人数和最新动态实时更新'], guest: '只读', admin: '只读', detail: '游客和管理员都只能查看，不改数据。' },
+            { name: '新人进度', desc: '按站点查看 SOP 7 阶段培训详情，集中展示学员信息、阶段考核、培训档案与纳期状态。', features: ['7 阶段进度、纳期状态与掉队预警', '阶段考核、考试、记录上传、阶段评估', '正式判责 4 周人效/失误与出勤'], guest: '只读', admin: '编辑', detail: '游客看名单和档案；管理员可录入、改阶段、补考放行、归档、退回。' }
         ]},
         { icon: '🗺️', name: '学习地图', pages: [
             { name: '学习地图', desc: '全品类理论学习资料与全员学习进度；按失误短板生成个人学习计划，支持推送。', features: ['9 个学习分区、课程分类聚合', '全员学习进度看板', '按失误生成个人学习计划并推送'], guest: '只读', admin: '编辑', detail: '游客可浏览并点「从飞书同步数据」；管理员除同步外没有额外编辑入口。' }
@@ -16961,7 +16966,7 @@ URL.revokeObjectURL(url);
             { name: '失误分析看板', desc: '全景展示全组质量状况，按周期/站点/个人钻取；红绿灯预警并触发定向推送。', features: ['按周阈值红绿灯预警', '按周期/站点/个人钻取明细', '自动生成定制化质量管控任务'], guest: '只读', admin: '编辑 / 推送', detail: '游客只读；管理员可刷新、授权、生成报告、出卷、推送。' }
         ]},
         { icon: '📚', name: '培训资料', pages: [
-            { name: '案例库', desc: '沉淀标准培训案例，支持检索、培训推送，并可按案例生成判断/单选/多选题。', features: ['标准案例检索、筛选', '培训课件与推送记录', '按案例生成判断/单选/多选题'], guest: '只读', admin: '编辑 / 推送 / 考题生成', detail: '游客只看案例页签；管理员可录入、编辑、生成考题、推送。' },
+            { name: '案例库', desc: '沉淀标准培训案例，以飞书源表为准自动同步，支持检索、培训推送，并可按案例生成判断/单选/多选题。', features: ['飞书源表为准：新增/修改/删除自动同步', '标准案例检索、筛选', '培训课件与推送记录', '按案例生成判断/单选/多选题'], guest: '只读', admin: '编辑 / 推送 / 考题生成', detail: '游客只看案例页签；管理员可录入、编辑、生成考题、推送；网页手改不保留，手动案例需先补进源表。' },
             { name: '知识库', desc: '整合质检标准与培训资料，提供日常巡查、培训复盘的一站式速查入口。', features: ['质检标准/培训资料一站查', '分组卡片和关键词搜索', '表驱动标准库自动更新'], guest: '只读', admin: '编辑', detail: '游客只读；管理员可增删改排序；质检标准库为飞书表驱动，页面只读。' }
         ]},
         { icon: '📝', name: '考试题库', pages: [
@@ -16972,7 +16977,7 @@ URL.revokeObjectURL(url);
             { name: '反馈中心', desc: '收集日常使用中的问题与建议，管理员处理修复后回传结果与状态确认。', features: ['提交问题/建议', '管理员处理并回传', '反馈状态跟踪'], guest: '读写', admin: '读写', detail: '游客可提交、查看自己的反馈；管理员可处理和回传。' }
         ]},
         { icon: '⚙️', name: '管理后台', pages: [
-            { name: '管理后台', desc: '数据备份、人员变动、邮箱管理、站点配置、判责同步与系统日志；打开优学堂先飞书扫码（质量管理部白名单，7 天登录态）；邮箱名单由飞书通讯录每周一/四/日定时同步，离职会联动删除邮箱和人员站点。', features: ['飞书扫码门禁 / 身份识别 / 超级管理员权限管理', '邮箱通讯录同步 / 人员 / 站点 / 纳期配置', '离职联动清理与审计日志'], guest: '不可进', admin: '读写', detail: '游客点击会被拦截；管理员可备份、配置、查看日志；超级管理员可在「权限管理」改管理员、允许部门、额外邮箱和登录时长；飞书登录失败可用管理密码临时进入 10 分钟。' }
+            { name: '管理后台', desc: '数据备份、人员变动、邮箱管理、站点配置、SOP 7 阶段纳期、判责同步与系统日志；打开优学堂先飞书扫码（质量管理部白名单，7 天登录态）；邮箱名单由飞书通讯录每周一/四/日定时同步，离职会联动删除邮箱和人员站点。', features: ['飞书扫码门禁 / 身份识别 / 超级管理员权限管理', '邮箱通讯录同步 / 人员 / 站点 / 7 阶段纳期配置', '离职联动清理与审计日志'], guest: '不可进', admin: '读写', detail: '游客点击会被拦截；管理员可备份、配置、查看日志；纳期配置按 7 个阶段整体设置自然日，到期未完成只提醒一次；超级管理员可在「权限管理」改管理员、允许部门、额外邮箱和登录时长；飞书登录失败可用管理密码临时进入 10 分钟。' }
         ]}
     ];
 
@@ -29791,7 +29796,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         adminPersonSiteMap:        { guest: false, exam: false },
         emailConfigData:           { guest: true,  exam: false },  // 系统收件人（反馈/报告/告警），由飞书「邮箱管理」sheet 同步；游客也要用它发反馈
         siteConfigData:            { guest: true,  exam: false },  // 站点配置（名称/图标/颜色/品控负责人），游客也要用它渲染站点切换
-        newhireDeadlineConfig:     { guest: true,  exam: false },  // 纳期配置（阶段时限/各项第几天）
+        newhireDeadlineConfigV2:   { guest: true,  exam: false },  // 纳期配置（7 阶段时限）
         newhireDeadlineReminders:  { guest: false, exam: false },  // 提醒发送记录（定时脚本写，页面只读不展示）
         biweeklyCases:             { guest: false, exam: false },
         knowledgeCases:            { guest: false, exam: false },
