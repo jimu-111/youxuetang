@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261206.1">
+    <meta name="yxt-ver" content="20261206.2">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -4036,7 +4036,7 @@
         },
         {
             id: 'admin', title: '反馈中心与管理后台', icon: '⚙️',
-            jumps: [{ label: '反馈中心', target: 'feedback' }, { label: '备份', target: 'admin' }, { label: '邮箱管理', target: 'admin:emailDetail' }, { label: '站点配置', target: 'admin:siteConfigDetail' }, { label: '文档与云端', target: 'admin:docsDetail' }],
+            jumps: [{ label: '反馈中心', target: 'feedback' }, { label: '备份', target: 'admin' }, { label: '邮箱管理', target: 'admin:emailDetail' }, { label: '站点配置', target: 'admin:siteConfigDetail' }, { label: '变动树', target: 'admin:changeTreeDetail' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>反馈中心：</b>游客可提交问题/建议、查看自己的反馈；管理员处理修复后回传结果，形成状态确认。</p>
 <table class="ym-table"><thead><tr><th>后台模块</th><th>作用</th></tr></thead><tbody>
 <tr><td>导出备份 / 导入恢复</td><td>导出学员、案例等数据为 JSON；导入会覆盖当前数据，先备份再操作。</td></tr>
@@ -4045,6 +4045,7 @@
 <tr><td>人员管理</td><td>只读，跟随邮箱管理自动变化。</td></tr>
 <tr><td>站点配置</td><td>维护站点名称、图标、颜色、品控负责人；所有模块动态读取。</td></tr>
 <tr><td>纳期配置</td><td>改 7 个阶段的整体纳期天数（自然日），阶段内不拆项；到期未完成只提醒一次，发给学员+品控。</td></tr>
+<tr><td>变动树</td><td>按日期记录每次新增/更新/修复/优化/部署/事故，支持关键词和类型筛选；内容随 index.html 一起发布，不占云端数据。</td></tr>
 <tr><td>判责量同步</td><td>查看每日判责量、手动同步；最新日期指针只前进不后退。</td></tr>
 <tr><td>审计日志</td><td>记录管理员敏感操作，页面保留上限 200 条。</td></tr>
 <tr><td>文档与云端</td><td>飞书文档、Supabase/Cloudflare、GitHub 自动化入口；飞书文档可在页内打开。</td></tr>
@@ -4139,8 +4140,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
-<div class="ym-note">最后核对：2026-12-06 · 适用版本：20261206.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
+<div class="ym-note">最后核对：2026-12-06 · 适用版本：20261206.2。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4174,7 +4175,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261206.1 · 最后核对 2026-12-06</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261206.2 · 最后核对 2026-12-06</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4216,6 +4217,146 @@ location.reload();</pre>
         pwdInput.focus();
     }
 
+    // ==================== 优学堂变动树（2026-12-06）====================
+    // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
+    const YXT_CHANGES = [
+      // ==================== 2026-12 ====================
+      {date:'2026-12-06', type:'新增', module:'管理后台', title:'管理后台新增「变动树」', detail:'把桌面变动树搬进管理后台（卡片 + 详情，114 条）；功能与权限页、使用手册同步补入口；数据随 index.html 发布，不占云端。以后每次内容变动同步补一条。', version:'20261206.2', status:'wait'},
+      {date:'2026-12-06', type:'更新', module:'案例库', title:'培训案例同步改为「以飞书源表为准」', detail:'源表新增→页面新增、源表修改→页面覆盖、源表删除→页面删除；网页手改不再保留，页面手动案例必须先补进源表。云端已从 339 条清理到 323 条。', version:'20261206.2', status:'wait'},
+      {date:'2026-12-06', type:'更新', module:'管理后台', title:'纳期配置改成 SOP 7 阶段整体纳期', detail:'7 个阶段各配一个自然日天数，不再显示假检查项；功能与权限页、使用手册、更新记录同步改完。', version:'20261206.2', status:'wait'},
+      {date:'2026-12-06', type:'修复', module:'培训案例', title:'案例数与源表对不上（339 vs 323）', detail:'根因是无码行用「/-行号」编号，源表行号变化后旧编号未删除，累积 16 条；另有 1 条手动案例和 1 条重复质检码。已把手动案例补进源表第 324 行，并清理云端。', version:'20261206.2', status:'wait'},
+    
+      {date:'2026-12-05', type:'更新', module:'新人培养', title:'新人培养从 5 阶段改为 SOP 7 阶段', detail:'初入+安全 1 天 → 业务+标准 2 天 → 系统+带教 4 天 → 全检 2 天 → 模拟 2 天 → 复核-品控 1 天 → 正式判责 28 天；在培人员自动迁移，档案馆旧学员保持 5 阶段显示。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'新增', module:'新人培养', title:'阶段三「判责标准」手机题库考试', detail:'20 题、100 分/40 分钟、≥85 通过；放在阶段三最后一项，前 8 项全过后才能推送；推送后原地刷新状态。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'新增', module:'新人培养', title:'阶段六「复核-品控」5 项考核', detail:'业务笔试、实操单据、复核准确率、工具操作、申诉质量；5 项全过自动进入正式判责。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'更新', module:'新人培养', title:'正式判责改为 4 周 + 延长评估', detail:'四周目标 60/10、90/8、120/5、140/（≤4 或准确率≥99.5%）；第 4/6/7 周新人评估 A/B/C，不达标发卡片，支持延长 2 周/1 周和优化处理。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'新增', module:'新人培养', title:'阶段记录上传（链接 / 照片 / 文件）', detail:'文件存 Cloudflare KV，单文件 ≤10MB，按钮显示上传百分比；阶段一安全两项必传，未传会按实际情况提示。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'新增', module:'新人培养', title:'姓名头像 + 默认头像生成', detail:'没有上传头像时，按姓名后两字生成 SVG，颜色固定；上传头像优先；旧 randomuser 视为默认。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'新增', module:'新人培养', title:'周一自动取数 + 出勤卡片', detail:'newhire-weekly-attendance.js 每周一 10:00 读前一周判责量/失误，写云端并给站点品控发出勤卡片；页面自动带入第 2 周起的数据。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'新增', module:'新人培养', title:'SOP 7 阶段纳期提醒', detail:'每天 9:30 检查，按自然日算；到期未完成只提醒一次，发给学员本人 + 站点品控。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'更新', module:'仪表盘', title:'仪表盘、新人进度同步 7 阶段', detail:'阶段进度、各阶段在培人数、阶段弹窗全部按 7 阶段渲染；4+3 排列。', version:'20261205.1', status:'live'},
+      {date:'2026-12-05', type:'部署', module:'上线', title:'20261205.1 上传并完成线上验证', detail:'用户确认 7 阶段、仪表盘、上传、考试、第四阶段按钮等测试无问题；index_backup.html 留 20261204.1 当回滚点。', version:'20261205.1', status:'live'},
+    
+      {date:'2026-12-04', type:'更新', module:'失误分析', title:'抽检失误登记（mEiT35）失误备注改读 M 列', detail:'原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。', version:'20261204.1', status:'live'},
+      {date:'2026-12-04', type:'更新', module:'版本', title:'版本号升到 20261204.1，手册同步', detail:'yxt-ver、手册最后核对、版本提示一起改；手册更新记录补充 M 列调整。', version:'20261204.1', status:'live'},
+    
+      {date:'2026-12-01', type:'更新', module:'自动推送', title:'周一推送阈值统一为考试≥5 / 培训≥7 / 学习≥11', detail:'feishu-auto-push.js 的 TH 从 6/16/11 改为 5/11/7，与页面周红绿灯一致；12/07 起按新阈值执行。', version:'20261128.22', status:'live'},
+      {date:'2026-12-01', type:'部署', module:'上线', title:'20261128.22 全套文件上传并逐字节核验', detail:'index.html、auth-callback.html、feishu-auto-push.js、email-config-sync.js、email-calibrate.js、workflow 全部一致；index_backup.html 同步为 .22。', version:'20261128.22', status:'live'},
+    
+      // ==================== 2026-11 ====================
+      {date:'2026-11-28', type:'新增', module:'权限', title:'飞书扫码门禁上线', detail:'打开优学堂先飞书扫码；质量管理部（含下级部门）+ 许伟明可进；默认登录 7 天；手机扫码电脑自动进入。前端尽力版，数据接口收口仍未做。', version:'20261128.10~18', status:'live'},
+      {date:'2026-11-28', type:'新增', module:'权限', title:'权限管理 + 飞书异常临时密码', detail:'超级管理员可改管理员名单、允许部门、额外白名单邮箱、登录 1–30 天；飞书登录失败可输管理密码临时进入 10 分钟。', version:'20261128.12', status:'live'},
+      {date:'2026-11-28', type:'更新', module:'权限', title:'扫码后身份分流', detail:'管理员名单内扫码直接进管理员模式；名单外成员是游客，可输密码进管理员，关页即退出；手动退出会记 yxtAdminOptOut。', version:'20261128.13', status:'live'},
+      {date:'2026-11-28', type:'优化', module:'扫码登录', title:'扫码提速 + 轻量回调页', detail:'新增 auth-callback.html（约 15KB），手机不再下载 2.1MB 首页；权限配置/应用凭证/通讯录凭证并行请求；电脑轮询 3s→1.5s；「在飞书打开」当前页跳转。', version:'20261128.14~18', status:'live'},
+      {date:'2026-11-28', type:'新增', module:'功能与权限', title:'侧边栏新增「功能与权限」合并页', detail:'上方功能简介、下方权限对照，按 7 大模块逐页标出游客/管理员能做什么。', version:'20261128.1~3', status:'live'},
+      {date:'2026-11-28', type:'新增', module:'管理后台', title:'新增「文档与云端」入口', detail:'汇总飞书文档、Supabase、Cloudflare、GitHub、飞书后台等 28 个入口，按模块分组。', version:'20261128.2 / .19', status:'live'},
+      {date:'2026-11-28', type:'新增', module:'管理后台', title:'新增 12 章「使用手册」', detail:'左侧固定目录，含总览、权限、新人培养、学习地图、品控、培训、题库、后台、自动任务、计算口径、异常补跑、维护约定。', version:'20261128.5', status:'live'},
+      {date:'2026-11-28', type:'更新', module:'红绿灯', title:'周/自定义阈值改为 5 / 7 / 11', detail:'绿灯 0–4、黄灯 5–6、红灯 7–10、深红 ≥11；自动推送考试≥5、培训≥7、学习≥11；月阈值不变。', version:'20261128.4', status:'live'},
+      {date:'2026-11-28', type:'更新', module:'邮箱管理', title:'邮箱名单改为飞书通讯录驱动', detail:'每周一/四/日 10:00 同步四个复核组 + 部直属；质量运营组不写，许伟明固定例外；站点归属按李玥青岛/唐洲成都/陈佳鹏深圳/张振珀郑州，吴尧飞与许伟明写直属。', version:'20261128.6', status:'live'},
+      {date:'2026-11-28', type:'更新', module:'人员变动', title:'离职联动删除邮箱和人员站点', detail:'入职记录、培训档案、考试记录保留；通讯录同步、推送前校准、从飞书更新、保存/写回都会跳过离职人员。', version:'20261128.7~8', status:'live'},
+      {date:'2026-11-28', type:'优化', module:'管理后台', title:'点卡片展开后自动滚动到详情', detail:'点任意模块卡片展开后平滑滚到详情；点收起不滚；手册快捷跳转不重复滚动。', version:'20261128.9', status:'live'},
+      {date:'2026-11-28', type:'新增', module:'题库', title:'题库新增刷题模式', detail:'每个品类卡片可随机刷 30/50/80 题；全部题目可选题材或随机；只刷判断/单选/多选，错题本只存本机、按飞书账号分开。', version:'20261128.21', status:'live'},
+      {date:'2026-11-28', type:'新增', module:'使用手册', title:'「异常与补跑」新增控制台应急命令', detail:'清飞书登录态、只退管理员、清临时密码、强制查版本、清表格授权、清失误看板缓存、强制拉云端、清空本机缓存（标红警告）。', version:'20261128.20', status:'live'},
+    
+      {date:'2026-11-24', type:'更新', module:'人员管理', title:'人员管理改只读，邮箱管理成为唯一人员来源', detail:'人员管理只剩姓名/站点；邮箱保存、写回、从飞书更新、推送前校准都会重建姓名→站点；邮箱删人，人员管理跟着删。', version:'20261124.1', status:'live'},
+      {date:'2026-11-24', type:'更新', module:'品控周报', title:'品控周报分析读云端人员站点', detail:'打开时先读云端 adminPersonSiteMap，读不到再用文件里写死的 SITE_MAP 兜底。', version:'20261124.1', status:'live'},
+    
+      {date:'2026-11-22', type:'新增', module:'邮箱管理', title:'邮箱管理表改为可读写', detail:'新增「从飞书更新」和「写回飞书」；保存先检查表有没有被别人改过，有冲突弹提示；写飞书成功后才写云端和本地。', version:'20261122.1', status:'live'},
+      {date:'2026-11-22', type:'更新', module:'邮箱管理', title:'邮箱表新增站点列，负责人改名品控负责人', detail:'站点下拉读站点配置，新增站点自动出现；保存会同步人员站点；纳期提醒文案同步改。', version:'20261122.1', status:'live'},
+      {date:'2026-11-22', type:'修复', module:'邮箱管理', title:'保存飞书表报 Unauthorized', detail:'原因是页面 OAuth token 只有只读权限；改为读、写、同步优先用应用身份 token，个人 token 只做读取兜底。', version:'20261122.2', status:'live'},
+    
+      {date:'2026-11-21', type:'新增', module:'管理后台', title:'新增站点配置', detail:'可改站点名称、图标、颜色、品控负责人、负责人邮箱、启用状态；新人进度、学员管理、数据分析、看板、培训推送都跟着用。', version:'20261121.1', status:'live'},
+      {date:'2026-11-21', type:'新增', module:'新人培养', title:'新增纳期配置 + 每天 9:30 纳期提醒', detail:'当时按阶段/项目可改时限和纳期第几天；到期当天发一次、逾期后再发一次；收件人=站点负责人+学员本人。', version:'20261121.1', status:'live'},
+      {date:'2026-11-21', type:'修复', module:'新人培养', title:'阶段推进时更新阶段开始日', detail:'学生通过阶段自动进入下一阶段时，stageStartDate 更新为当天，避免纳期按上一阶段日期算。', version:'20261121.1', status:'live'},
+    
+      {date:'2026-11-18', type:'修复', module:'考试系统', title:'点开周分组后页面自动跳到搜索框', detail:'每次重画考试记录都会自动 focus 搜索框；已去掉自动聚焦。周分组展开状态只记内存，刷新后只展开最近一周。', version:'20261118.1', status:'live'},
+      {date:'2026-11-18', type:'更新', module:'题库', title:'培训案例题库改为按题型展示 + 从飞书更新', detail:'全部/判断/单选/多选四张卡；管理员可点「从飞书更新」立即同步；当时实跑 42 题 / 3 套。', version:'20261118.2', status:'live'},
+    
+      {date:'2026-11-15', type:'新增', module:'案例库', title:'培训案例生成题库（判断/单选/多选）', detail:'目标 10 题，素材不足滑到 5 题；只用问题描述+正确方向，不碰失误类别；生成后进审核页可改题型、题干、选项、答案，入库写飞书。', version:'20261115.1', status:'live'},
+      {date:'2026-11-15', type:'新增', module:'培训推送', title:'培训课件翻页 + 停留 5 秒 + 末页测验', detail:'一个案例一页，每页停留 5 秒后才能下一页；末页从培训题库抽题，一次补考、错 1 题以内算过；每人一条随机 token 专属链接。', version:'20261115.1 / .10', status:'live'},
+      {date:'2026-11-15', type:'更新', module:'培训推送', title:'课件阅读进度回收 + 培训记录', detail:'每点一次下一页记一页；已读完/阅读中/未打开三态；培训记录直接显示每期进度，点开可看每人读到第几页和测验成绩。', version:'20261115.10', status:'live'},
+      {date:'2026-11-15', type:'更新', module:'题库', title:'题库页改为上下两个独立模块', detail:'上面常规题库、下面培训案例题库；培训题按套题卡片展示，每页 8 张；顶部搜索同时搜两个题库，结果带「培训」标签。', version:'20261115.8~9', status:'live'},
+      {date:'2026-11-15', type:'更新', module:'题库', title:'判断题补选项、题目 ID 改 PX-001、重复出题提醒', detail:'判断题自动带 A.正确/B.错误；新题按 PX-001 顺序编号；已出过题的案例标「已有 N 题」，生成时可选只给没题的案例出题。', version:'20261115.5~7', status:'live'},
+      {date:'2026-11-15', type:'新增', module:'培训题库', title:'审核学习：记录题型配比、选项个数、题干模板', detail:'每次入库对比草稿与最终版本，记录题型配比、选项个数、题干模板和最近 20 条样例；下次生成参考，属于格式层面学习。', version:'20261115.4', status:'live'},
+      {date:'2026-11-15', type:'更新', module:'考试系统', title:'考试/培训记录 24 小时有效期 + 培训推送记录状态分类', detail:'超过 24 小时未完成自动变「已过期」，链接打不开；培训推送记录按进行中/已完成/已过期分类，显示阅读和测验进度。', version:'20261115.11', status:'live'},
+      {date:'2026-11-15', type:'修复', module:'培训课件', title:'课件每页加回「此案例有问题」', detail:'点它走原反馈流程：填原因→记录异常反馈→发飞书给接收人；已反馈过会提示。', version:'20261115.11', status:'live'},
+      {date:'2026-11-15', type:'事故', module:'培训题库', title:'清理测试数据误删真实题目', detail:'按范围清空时把用户真实题目一起带走；当天从飞书历史版本恢复 10 题并补回 5 张题目图+1 张解析图；之后加两道保护：云端空不覆盖本机、题库「写回飞书」。', version:'20261115.4', status:'live'},
+    
+      {date:'2026-11-14', type:'更新', module:'数据分析', title:'判责量品类明细跟随筛选周期', detail:'不再固定显示「本周」；日度改为选定日所在那一周，周/月/自定义显示具体区间；数据缺口会标红提示缺失/未同步。', version:'20261114.1~4', status:'live'},
+      {date:'2026-11-14', type:'更新', module:'失误看板', title:'「🔑 授权」按钮改为仅管理员可见', detail:'游客不显示；授权过期的红条和首次打开的全页授权提示仍对所有人保留。', version:'20261114.2', status:'live'},
+      {date:'2026-11-14', type:'更新', module:'权限', title:'新人进度、数据分析对游客开放只读', detail:'游客可看完整进度表、总分、荣誉墙、画像和报告；输入框、管理按钮、删除按钮只读或隐藏；游客产生的缓存不再上云。', version:'20261114.5', status:'live'},
+      {date:'2026-11-14', type:'更新', module:'数据分析', title:'上传 Excel/CSV 只对管理员开放', detail:'游客只剩「从飞书获取数据」；上传入口和选择文件两处都加管理员校验。', version:'20261114.6', status:'live'},
+      {date:'2026-11-14', type:'新增', module:'文档', title:'桌面新增《优学堂功能与权限一览.html》', detail:'按左侧菜单顺序拆 12 章，每个模块分别写游客/管理员能做什么，支持打印/存 PDF。', version:'20261114.6', status:'live'},
+    
+      {date:'2026-11-09', type:'修复', module:'云端同步', title:'Edge 云端拉取失败（大 key 拖垮同步）', detail:'同步排除 qbimg_ 题库图、qb_src_backup_ 源备份、report_e* 报告正文；云端拉取从 39.4MB 降到约 5.1MB，不再超时。', version:'20261109.1~2', status:'live'},
+      {date:'2026-11-09', type:'修复', module:'本机存储', title:'报告正文回灌导致本机空间不足', detail:'8 条报告正文 2.16MB 被灌进 Supabase，同步落地时 QuotaExceededError；已从读写/回灌/落地/清理四路挡掉，并在同步前自动体检空间。', version:'20261109.2', status:'live'},
+      {date:'2026-11-09', type:'更新', module:'知识库', title:'知识库顶部压缩 + 点卡片滑下看文档', detail:'顶部压成一行窄工具栏，文档窗口高约多 90px；点卡片后列表原地不动，下面滑出文档窗口，再点或点 ✕ 收起。', version:'20261109.3~4', status:'live'},
+      {date:'2026-11-09', type:'新增', module:'自动推送', title:'推送结果卡改为云端自动发', detail:'push-result-card.js + workflow 的 if: always()，成功、失败、无人达标都发结果卡。', version:'20261109', status:'live'},
+    
+      {date:'2026-11-02', type:'修复', module:'自动推送', title:'周一 10:30 漏推', detail:'前一天给 Worker 加 event.cron 分流后只认 30 2 * * 1，Cloudflare 报的星期写法不同导致静默跳过；补 30 2 * * 2 / MON 和按分/时兜底，重新部署。11-09 自动跑成功。', version:'2026-11-02', status:'live'},
+      {date:'2026-11-01', type:'新增', module:'培训案例', title:'培训案例自动同步上线', detail:'case-sync.js 每周一/三/五/日 9:00 读飞书表 dd29f7，合并进云端 manualCases；首跑 271 条、27 条无码行；Cloudflare Worker 准点触发器分流。', version:'2026-11-01', status:'live'},
+    
+      // ==================== 2026-10 ====================
+      {date:'2026-10-31', type:'新增', module:'工具', title:'成色识别网页上线', detail:'yxt-feishu.pages.dev/ocr：图片→成色+质检码→按另一批码配对输出；浏览器本地 tesseract（chi_sim），只认不猜、认不出标红；样图 11/11 全对。', version:'2026-10-31', status:'live'},
+      {date:'2026-10-31', type:'部署', module:'知识库', title:'质检标准库表驱动同步上线', detail:'kb-standards-sync.js 每天 9:00 读飞书表 gMNoIv 的 A~D 列，比指纹、变了才更新云端 kbs_config+封面；页面打开读云端渲染，表驱动卡片只读。', version:'20261030.3', status:'live'},
+    
+      {date:'2026-10-30', type:'修复', module:'知识库', title:'封面保存按钮被挤出屏幕 / 大图存不下', detail:'弹窗最高 90% 可滚动，保存按钮始终可点；上传自动压缩到长边 1000px JPEG；存不下弹中文提示。', version:'20261030.1', status:'live'},
+      {date:'2026-10-30', type:'更新', module:'知识库', title:'卡片改一行 4 个 + 管理员 ◀▶ 排序', detail:'900px 以下自动变 2 个；排序自动保存并同步到其他设备；游客看不到排序按钮。', version:'20261030.1', status:'live'},
+      {date:'2026-10-30', type:'更新', module:'知识库', title:'质检标准库改为表里的 10 个品类', detail:'顺序与表 A 列一致；旧本机封面自动清理腾回约 1.89MB；合并的两类保留原链接；10 张新封面存云端。', version:'20261030.2', status:'live'},
+    
+      {date:'2026-10-29', type:'更新', module:'知识库', title:'质检标准库改成分类卡片页', detail:'12 张分类卡片（手机/平板/笔记本/耳机/手表/游戏机/游戏卡/手写笔/微单/单反/镜头/学习机），可填飞书链接，点卡片页内打开。', version:'20261029.1', status:'live'},
+      {date:'2026-10-27', type:'修复', module:'成都抽检搬运', title:'报错带明细 + 自动插行 90202', detail:'范围超出网格时先用 dimension_range 加行把网格撑够；报错改成带具体表/行/范围的明细。', version:'2026-10-27', status:'live'},
+      {date:'2026-10-20', type:'更新', module:'题库', title:'题库视频支持', detail:'源2 视频附件自动转存 Cloudflare KV；页面点击才取，IndexedDB 最多缓存 3 个；外链显示「待转存」；对账加 12 题白名单和「任一侧有视频整格跳过」。', version:'20261020.2', status:'live'},
+      {date:'2026-10-20', type:'修复', module:'题库', title:'题库文档链接换成新表', detail:'复制题目并跳转、飞书反馈卡片的「打开源文档」都指向新文档 BzG8s8py3hDZIvtUJl7cRXJXnfe。', version:'20261020.1', status:'live'},
+    
+      {date:'2026-10-13', type:'新增', module:'复审推送', title:'复审推送上线', detail:'每天 13:50/15:50/16:30 读飞书表「2026年成都」，把 B 列有值且 F 列空白的行按品类发到飞书群；无抬头、一条都没有不发、不加 A 列=今天。', version:'2026-10-13', status:'live'},
+      {date:'2026-10-11', type:'修复', module:'点整备同步', title:'点整备同步加去重', detail:'源表同一质检码出现两次＝一台机器改了俩损伤项被拆成两行；同一个码只留第一条；当天那份重写 406→387。', version:'2026-10-11', status:'live'},
+      {date:'2026-10-10', type:'新增', module:'点整备同步', title:'点整备同步上线', detail:'每天 8:35 把前一天「智能复核策略」表 H=是 的总部质检码抄进点整备.xlsx 的 C 列；等表到 9:30，没成就发飞书卡片。', version:'2026-10-10', status:'live'},
+      {date:'2026-10-01', type:'更新', module:'每日抽检', title:'抽检输出行序规则生效', detail:'责任方分块→复核判定失误置顶→其余按最终判责责任明细分块、条数多的靠前→块内按人归拢；只排序，不增删改记录。', version:'2026-10-01', status:'live'},
+    
+      // ==================== 2026-09 ====================
+      {date:'2026-09-30', type:'修复', module:'流量', title:'失误看板缓存 errorDashboardCache 烧流量', detail:'1.08MB 缓存每 5~8 分钟重写一次，却躺在开页面拉取路径里，每台设备每次开页面都重下；改为只存本机、不上云，管理员排除、游客排除。', version:'20260930.1', status:'live'},
+      {date:'2026-09-29', type:'更新', module:'每日抽检', title:'线上抽检按复审情况分 A/B 档', detail:'A 档 63~67%、B 档 13~17%；B 档按「站点×责任方」整池抽，不按人保底；二检责整块全导出、不抽样、不参与分档；AN/AO 只用于分档不写进输出。', version:'2026-09-29', status:'live'},
+      {date:'2026-09-29', type:'事故', module:'每日抽检', title:'手工重跑覆盖当天主文档', detail:'writeOutput 文件名参数传了变量、导出漏了，undefined 触发默认值覆盖主文档；已按原流程重建 991 条；硬规矩=文件名必须写字面量。', version:'2026-09-29', status:'live'},
+      {date:'2026-09-28', type:'新增', module:'侧边栏', title:'☁️ 徽章悬停弹层', detail:'悬停显示双线路和同步状态；admin-only 只在管理员模式可见。', version:'20260928.2', status:'live'},
+      {date:'2026-09-25', type:'优化', module:'流量', title:'进模块「两步走」修下载侧流量', detail:'先问 updated_at 再只拉变了的，保险丝 24h，失败回落整份拉；实测一圈 11 次请求 / 1.8KB / 大拉 0 次，修复前同一圈 2.62MB。', version:'20260925.1', status:'live'},
+      {date:'2026-09-25', type:'新增', module:'工具', title:'流量探针', detail:'用真实页面量出下载侧「进模块无条件整份实拉」是元凶；Supabase 无 timing-allow-origin，浏览器读不到 transferSize，只能用探针。', version:'2026-09-25', status:'live'},
+      {date:'2026-09-23', type:'优化', module:'云端同步', title:'上传去重', detail:'减少同内容重复上传；但后来实测证明它不是流量元凶，真正元凶在下载侧。', version:'20260923.1', status:'live'},
+      {date:'2026-09-23', type:'修复', module:'新人培养', title:'学员头像全部换成真实图', detail:'郭翠辉头像重传并只读核对通过，6 人全真图、主名单与影子逐字一致。', version:'2026-09-23', status:'live'},
+      {date:'2026-09-22', type:'修复', module:'新人培养', title:'新人名单丢人事故（第三次）', detail:'许文欣/郭翠辉丢失，已恢复成 6 人；根因=整份覆盖写+启动先读本地+402期间拉不到+无丢人检测；加闸门、影子记录 yxts_<id>、自愈/离线徽章。', version:'20260922.3', status:'live'},
+      {date:'2026-09-22', type:'修复', module:'新人培养', title:'stageStartDate 每次开页面被重置成今天', detail:'已修；三笔数据按「第N周考核进行中」倒推修正。', version:'20260922.3', status:'live'},
+      {date:'2026-09-22', type:'更新', module:'云端同步', title:'字段级三方合并', detail:'治「字段被没刷新的设备整表覆盖」；影子只管人在不在，字段级合并管字段归谁；主名单和 yxts_<id> 必须一起写。', version:'20260922.5', status:'live'},
+      {date:'2026-09-22', type:'修复', module:'飞书授权', title:'凭证响应校验 + 授权失败重复报错', detail:'代理回 HTTP 200 带凭证类错误时，页面见 200 就不换线路；新增 _feishuCredRespValid 校验，失败分支清 ?code=，治刷新就重复报错。', version:'20260922.4', status:'live'},
+      {date:'2026-09-22', type:'更新', module:'个人培训', title:'个人培训资料照片统一方案 A', detail:'KV 现成压缩图优先，没有就下飞书原图压到 900px 再嵌+写回 KV；占位图 0 张、收件人零点击；修复 dirExamplePhotos 嵌套 bug。', version:'20260922.1', status:'live'},
+      {date:'2026-09-20', type:'修复', module:'安全', title:'飞书 App Secret 明文暴露', detail:'代理自动注入上线，7 个文件上传并逐字节复核，10 处明文清剩 2 个本地存档；剩下最后一步重置密钥。', version:'2026-09-20', status:'live'},
+      {date:'2026-09-20', type:'新增', module:'监控', title:'Supabase 探活监控', detail:'sup-health-check.js 每天 10/14/18/22 点探活，出问题发飞书私聊，只在状态变化时发；它只探「还能不能用」，查不了流量数字。', version:'2026-09-20', status:'live'},
+      {date:'2026-09-20', type:'修复', module:'云端同步', title:'Supabase 配额恢复 + 判责量补齐', detail:'实测恢复 HTTP 200；判责量补齐到 100 天连续；KV 39 键逐类查清只回灌 examDeletedIds 墓碑；学员资料以云端为准。', version:'2026-09-20', status:'live'},
+      {date:'2026-09-16', type:'修复', module:'云端同步', title:'☁️ 同步按钮在 402 期间被锁死', detail:'回归修复；只动点击处理那一段，约 +17 行。', version:'20260916.1', status:'live'},
+      {date:'2026-09-16', type:'修复', module:'云端同步', title:'进模块看不到云端新数据', detail:'数据拉到了，但页面画的是内存里的旧数组；三处改动，167 项断言全过。', version:'20260916.2', status:'live'},
+      {date:'2026-09-16', type:'修复', module:'云端同步', title:'「渲染读内存、落地不刷新」一次查干净', detail:'B 类共 4 个，外加 1 个同构漏网 key；五处改动，197 项断言全绿。', version:'20260916.3', status:'live'},
+      {date:'2026-09-15', type:'修复', module:'云端同步', title:'云端更新拉不下来', detail:'真凶是心跳键把增量游标顶到「未来」；六条改动 + 同步按钮三态 + 考试删除墓碑。', version:'20260915.1', status:'live'},
+      {date:'2026-09-14', type:'修复', module:'自动推送', title:'周一推送发了考试但没记录', detail:'feishu-auto-push.js 的 full 阶段从来不写推送记录，写记录的代码只在 send 分支；抽成 writePushRecords，send 与 full 共用。', version:'20260914.1', status:'live'},
+      {date:'2026-09-14', type:'新增', module:'云端同步', title:'进面板「对时间戳」通用机制', detail:'避免每次进模块都整份拉取，先对时间戳再决定要不要拉。', version:'20260914.1', status:'live'},
+      {date:'2026-09-13', type:'修复', module:'题库', title:'题库同步成功但页面纹丝不动', detail:'_pullRemoteQB 用 _realLS.setItem 直写，绕过容量护栏，写失败只 console.warn；新增 _qbWriteLocal 统一写入口，5 处直写全部改道。', version:'20260913.4', status:'live'},
+      {date:'2026-09-13', type:'更新', module:'题库', title:'题库页面改只读，手动区整体砍掉', detail:'题库全量由 qb-weekly-sync.js 维护；页面可查看/搜索/下载/出卷/手动同步，不能增删改题；临时加题改飞书源1。', version:'20260913.5', status:'live'},
+      {date:'2026-09-13', type:'更新', module:'题库同步', title:'周同步四道闸门 + 失败告警', detail:'任一品类读失败/没解析出题/现有题库两端都读不到/新题数<现有×0.9 都中止；写后回读校验；不同步看得出来，推坏数据看不出来。', version:'20260913.5', status:'live'},
+      {date:'2026-09-13', type:'修复', module:'计划任务', title:'「推送检查」静默失效', detail:'feishu-push-check.bat 是 LF 换行，cmd.exe 跑不了；换 CRLF 后任务结果 1→0；main().catch 补兜底飞书告警。', version:'2026-09-13', status:'live'},
+      {date:'2026-09-13', type:'优化', module:'KV', title:'KV 用量体检', detail:'372 个 key / 14.35MB，占免费额度 1.4%；唯一持续膨胀的是 qbimg_ 题库图片缓存（165 个 / 8.13MB），约 1MB/天。', version:'2026-09-13', status:'live'},
+      {date:'2026-09-12', type:'新增', module:'案例库', title:'站点培训案例联动推送', detail:'选站点+周，生成站点培训案例，推给站点品控+该周失误≥6 次的人；备注关键词表 9 组，覆盖率从 49.6% 提到 85.6%。', version:'20260912.1', status:'live'},
+      {date:'2026-09-12', type:'更新', module:'案例库', title:'推送进度常驻弹窗 + 云端缓存并行', detail:'点确定后弹窗不消失，四步日志；云端缓存和推送同时起跑，缓存慢不挡推送；顺手修历史周推错的问题。', version:'20260912.2', status:'live'},
+      {date:'2026-09-11', type:'修复', module:'飞书授权', title:'飞书 token 双身份策略', detail:'文档/表格只用「徐行」或「优学堂」应用两个身份，谁可用用谁；其他人的 token 不存云端；业务错误不再误抛成代理错误。', version:'20260911.3', status:'live'},
+      {date:'2026-09-09', type:'修复', module:'KV', title:'KV 50% 告警（缓存窗口）', detail:'结果缓存窗口 300s 恰好等于页面轮询周期，严格 < 判断导致永远 miss；改成 600s，GET 减半。', version:'20260909.1', status:'live'},
+      {date:'2026-09-09', type:'新增', module:'版本', title:'版本自检静默升级', detail:'index.html 加 meta yxt-ver；每 10 分钟 Range 拉线上前 6KB 比版本，不一致延迟 5-15 秒 reload；之后每次部署必须 bump 版本号。', version:'20260909.1', status:'live'},
+      {date:'2026-09-09', type:'修复', module:'KV', title:'KV put 超限', detail:'真正烧穿的是 put；客户端指纹去重、无下划线 key 泄漏修复、增量预剪枝；KV 258 keys 无垃圾。', version:'20260909.3', status:'live'},
+      {date:'2026-09-05', type:'更新', module:'题库', title:'题库按品类改版 + 主题词出卷引擎', detail:'7 品类 tab 导入 1302 题；题库结构、图片三级加载、主题词提取/权重分配/品类边界、三个出卷入口全部重写。', version:'2026-09-05', status:'live'},
+      {date:'2026-09-05', type:'修复', module:'题库', title:'题库图片加载失败', detail:'三个代理用字符串拼接/ text() 读飞书图片，UTF-8 解码破坏二进制；改 Buffer.concat / arrayBuffer 透传，重排线路 localhost→Pages→Supabase→workers.dev。', version:'2026-09-05', status:'live'},
+      {date:'2026-09-05', type:'新增', module:'题库', title:'题库照片本地持久化 + panze-server 阻塞修复', detail:'图片压缩存 IndexedDB qbimg_，缩略图+完整图分离；panze-server 解析 XLSX 阻塞事件循环，加磁盘缓存/超时/预热链。', version:'2026-09-05', status:'live'},
+      {date:'2026-09-04', type:'新增', module:'品控周报', title:'zbfx 接入三层线路 + token 共享', detail:'Supabase→localhost→KV 三层兜底；判责量不再降级到口径不对的 8pTEgS 表。', version:'2026-09-04', status:'live'},
+      {date:'2026-09-04', type:'新增', module:'判责量', title:'判责量本地兜底', detail:'panze-server 新增 GET /panze-local，扫本地 Excel 目录并支持 after 增量；Supabase 402 期间页面照常显示，恢复后自动回云端。', version:'2026-09-04', status:'live'},
+      {date:'2026-09-04', type:'新增', module:'云端同步', title:'KV 兜底暂存机制', detail:'Supabase 402/网络错时写转 KV、读转 KV；恢复后自动回灌 Supabase 并清空 KV；页面、panze-daily-sync、feishu-auto-push、zbfx 四端接入。', version:'2026-09-04', status:'live'},
+      {date:'2026-09-04', type:'优化', module:'流量', title:'Supabase 流量配额耗尽 + 5 项优化', detail:'30 秒 examHistoryData 全量轮询约 1MB/次；审计日志裁剪 5000→200、增量拉取、排除报告、判责量增量、考试轻量探测。', version:'2026-09-04', status:'live'}
+    ];
+
     function renderAdminPanel(container) {
         var siteFilterBtns = '<button class="site-filter-btn" data-site="" style="background:#1f3a6b;color:white;border:1px solid #1f3a6b;padding:4px 14px;border-radius:16px;cursor:pointer;font-size:0.78rem;font-weight:600;">全部 <span class="site-filter-count" style="opacity:0.85;">0</span></button>'
             + getEnabledSites().map(function(s) {
@@ -4225,7 +4366,7 @@ location.reload();</pre>
         <div style="max-width:980px;margin:0 auto;">
             <div class="report-box" style="margin-bottom:20px;">
                 <div class="report-title">⚙️ 管理后台</div>
-                <p style="color:#64748b;font-size:0.9rem;margin:8px 0 20px;">数据备份、人员、邮箱、站点、纳期配置与文档入口</p>
+                <p style="color:#64748b;font-size:0.9rem;margin:8px 0 20px;">数据备份、人员、邮箱、站点、纳期配置、变动树与文档入口</p>
                 <div style="display:flex;gap:20px;flex-wrap:wrap;justify-content:center;">
                     <div style="flex:1;min-width:250px;background:#f0fdf4;border:2px solid #bbf7d0;border-radius:16px;padding:24px;text-align:center;">
                         <div style="font-size:2.5rem;margin-bottom:8px;">📤</div>
@@ -4314,6 +4455,15 @@ location.reload();</pre>
                     </div>
                     <div class="stat-card-value" id="deadlineConfigCount">--</div>
                     <div class="stat-card-label">纳期配置</div>
+                </div>
+                <!-- 变动树卡片 -->
+                <div class="stat-card" id="changeTreeCard" style="cursor:pointer;" onclick="toggleAdminDetail('changeTreeDetail')">
+                    <div class="stat-card-header">
+                        <div class="stat-card-icon" style="background:#ecfdf5;">🌳</div>
+                        <span class="stat-card-trend up">2026-09-04 起</span>
+                    </div>
+                    <div class="stat-card-value">${YXT_CHANGES.length}</div>
+                    <div class="stat-card-label">变动树</div>
                 </div>
                 <div class="stat-card" id="docsCard" style="cursor:pointer;" onclick="toggleAdminDetail('docsDetail')">
                     <div class="stat-card-header">
@@ -4439,6 +4589,19 @@ location.reload();</pre>
                 </div>
                 <p style="color:#94a3b8;font-size:0.72rem;margin:8px 0 0;">阶段到期未完成只提醒一次，发给学员本人和站点品控；档案馆旧学员不参与当前纳期提醒。</p>
             </div>
+            <!-- 变动树详情 -->
+            <div id="changeTreeDetail" class="report-box" style="display:none;margin-top:16px;">
+                <div class="report-title" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                    <span>🌳 优学堂变动树</span>
+                    <span style="font-size:0.7rem;color:#94a3b8;cursor:pointer;" onclick="toggleAdminDetail('changeTreeDetail')">收起 ▲</span>
+                </div>
+                <p style="color:#64748b;font-size:0.85rem;margin:8px 0 12px;">按日期记录每一次新增、更新、修复、优化、部署和事故；内容随 index.html 一起发布，不占云端数据。以后功能、规则、推送、云端任务、计算口径或权限有变动，都在这里补一条。</p>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+                    <input id="changeTreeSearch" type="text" placeholder="🔍 搜改动、模块、版本号，例如：扫码 / SOP / 20261128" oninput="window.renderChangeTreeDetail()" style="flex:1;min-width:220px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:0.8rem;">
+                    <div id="changeTreeChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+                </div>
+                <div id="changeTreeBody" style="max-height:640px;overflow:auto;padding-right:4px;"></div>
+            </div>
             <!-- 飞书文档与云端入口 -->
             <div id="docsDetail" class="report-box" style="display:none;margin-top:16px;">
                 <div class="report-title" style="display:flex;justify-content:space-between;align-items:center;">📚 优学堂文档与云端 <span style="font-size:0.7rem;color:#94a3b8;cursor:pointer;" onclick="toggleAdminDetail('docsDetail')">收起 ▲</span></div>
@@ -4482,7 +4645,7 @@ location.reload();</pre>
             var el = document.getElementById(id);
             if (!el) return;
             // 先收起其他详情
-            ['hrDetail','emailDetail','authConfigDetail','auditDetail','panzeDetail','siteDetail','siteConfigDetail','deadlineConfigDetail','docsDetail'].forEach(function(d){
+            ['hrDetail','emailDetail','authConfigDetail','auditDetail','panzeDetail','siteDetail','siteConfigDetail','deadlineConfigDetail','changeTreeDetail','docsDetail'].forEach(function(d){
                 if (d !== id) { var other = document.getElementById(d); if (other) other.style.display = 'none'; }
             });
             var opening = el.style.display === 'none';
@@ -4495,6 +4658,7 @@ location.reload();</pre>
             if (id === 'siteDetail' && el.style.display === 'block') refreshAdminSiteTable();
             if (id === 'siteConfigDetail' && el.style.display === 'block') refreshSiteConfigTable();
             if (id === 'deadlineConfigDetail' && el.style.display === 'block') refreshDeadlineConfigTable();
+            if (id === 'changeTreeDetail' && el.style.display === 'block') window.renderChangeTreeDetail();
             // 点卡片展开后自动滚到详情位置；从手册跳转时由手册自己滚，避免重复
             if (opening && !(opts && opts.noScroll)) {
                 setTimeout(function() {
@@ -4502,6 +4666,95 @@ location.reload();</pre>
                     catch (e) { try { el.scrollIntoView(true); } catch (e2) {} }
                 }, 60);
             }
+        };
+
+        // ==================== 变动树渲染（管理后台，2026-12-06）====================
+        var YXT_CHANGE_TYPE_META = {
+            '新增': {color:'#15803d', bg:'#e9f9ef', border:'#bbf0cc'},
+            '更新': {color:'#1d4ed8', bg:'#eaf1ff', border:'#c7dafd'},
+            '修复': {color:'#c2410c', bg:'#fff2e8', border:'#fed7aa'},
+            '优化': {color:'#6d28d9', bg:'#f3efff', border:'#ddd0ff'},
+            '部署': {color:'#0f766e', bg:'#e6faf7', border:'#b7ece5'},
+            '事故': {color:'#b91c1c', bg:'#feecec', border:'#fecaca'}
+        };
+        window._yxtChangeType = '全部';
+        window.setChangeTreeType = function(t) {
+            window._yxtChangeType = t || '全部';
+            window.renderChangeTreeDetail();
+        };
+        function _ctEsc(v) { return escapeHtml(v == null ? '' : String(v)); }
+        function _ctTypeCount(t) { return YXT_CHANGES.filter(function(c){ return c.type === t; }).length; }
+        function _ctWeekday(d) {
+            try { return ['周日','周一','周二','周三','周四','周五','周六'][new Date(d + 'T00:00:00').getDay()]; } catch(e) { return ''; }
+        }
+        function _ctChipStyle(on) {
+            return 'border:1px solid ' + (on ? '#1f4f96' : '#d8e3f2') + ';background:' + (on ? '#1f4f96' : '#fff') + ';color:' + (on ? '#fff' : '#52627a') + ';border-radius:999px;padding:4px 10px;font-size:0.72rem;font-weight:600;cursor:pointer;white-space:nowrap;';
+        }
+        window.renderChangeTreeDetail = function() {
+            var host = document.getElementById('changeTreeBody');
+            if (!host) return;
+            var searchEl = document.getElementById('changeTreeSearch');
+            var q = searchEl ? String(searchEl.value || '').trim().toLowerCase() : '';
+            var type = window._yxtChangeType || '全部';
+            var rows = YXT_CHANGES.filter(function(c) {
+                if (type !== '全部' && c.type !== type) return false;
+                if (!q) return true;
+                return [c.date, c.type, c.module, c.title, c.detail, c.version, c.status].join(' ').toLowerCase().indexOf(q) >= 0;
+            });
+
+            var chipsHost = document.getElementById('changeTreeChips');
+            if (chipsHost) {
+                var types = ['新增','更新','修复','优化','部署','事故'].filter(function(t){ return _ctTypeCount(t) > 0; });
+                var chips = '<button onclick="window.setChangeTreeType(\'全部\')" style="' + _ctChipStyle(type === '全部') + '">全部 ' + YXT_CHANGES.length + '</button>';
+                chips += types.map(function(t) {
+                    return '<button onclick="window.setChangeTreeType(\'' + t + '\')" style="' + _ctChipStyle(type === t) + '">' + t + ' ' + _ctTypeCount(t) + '</button>';
+                }).join('');
+                chipsHost.innerHTML = chips;
+            }
+
+            if (!rows.length) {
+                host.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:32px;font-size:0.85rem;">没有匹配的改动，换个关键词或点「全部」。</div>';
+                return;
+            }
+            rows = rows.slice().sort(function(a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+            var months = [];
+            rows.forEach(function(c) { var m = c.date.slice(0, 7); if (months.indexOf(m) < 0) months.push(m); });
+            var filtered = !!(q || type !== '全部');
+            var out = '<div style="font-size:0.72rem;color:#94a3b8;margin:0 0 8px;">共 ' + rows.length + ' 条 · ' + months.length + ' 个月</div>';
+            months.forEach(function(m) {
+                var list = rows.filter(function(c) { return c.date.slice(0, 7) === m; });
+                var dates = [];
+                list.forEach(function(c) { if (dates.indexOf(c.date) < 0) dates.push(c.date); });
+                var open = filtered || m === months[0];
+                out += '<details ' + (open ? 'open ' : '') + 'style="margin:0 0 10px;background:#f8fafc;border:1px solid #e8eef6;border-radius:12px;padding:8px 10px;">';
+                out += '<summary style="cursor:pointer;font-weight:700;color:#1f3a6b;font-size:0.88rem;">' + m.slice(0, 4) + ' 年 ' + Number(m.slice(5, 7)) + ' 月 <span style="font-weight:600;color:#7b8ca4;font-size:0.72rem;">· ' + list.length + ' 条 / ' + dates.length + ' 天</span></summary>';
+                out += '<div style="border-left:2px solid #dce7f5;margin:8px 0 2px 7px;padding-left:14px;">';
+                dates.forEach(function(d) {
+                    var dayRows = list.filter(function(c) { return c.date === d; });
+                    out += '<div style="margin:10px 0 4px;font-weight:700;color:#2d3c55;font-size:0.8rem;">' + d.slice(5) + ' <span style="font-weight:600;color:#8fa0b6;font-size:0.68rem;">' + _ctWeekday(d) + ' · ' + dayRows.length + ' 条</span></div>';
+                    dayRows.forEach(function(c) {
+                        var meta = YXT_CHANGE_TYPE_META[c.type] || YXT_CHANGE_TYPE_META['更新'];
+                        var status = c.status === 'live'
+                            ? '<span style="color:#15803d;background:#e9f9ef;border:1px solid #bbf0cc;border-radius:999px;padding:0 6px;font-size:0.64rem;font-weight:700;">已上线</span>'
+                            : c.status === 'wait'
+                                ? '<span style="color:#b91c1c;background:#feecec;border:1px solid #fecaca;border-radius:999px;padding:0 6px;font-size:0.64rem;font-weight:700;">待上传</span>'
+                                : c.status === 'local'
+                                    ? '<span style="color:#b45309;background:#fff7e6;border:1px solid #fde3ae;border-radius:999px;padding:0 6px;font-size:0.64rem;font-weight:700;">本地完成</span>'
+                                    : '';
+                        out += '<div style="background:#fff;border:1px solid #e8eef6;border-radius:10px;padding:9px 11px;margin:6px 0;">'
+                            + '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">'
+                            + '<span style="color:' + meta.color + ';background:' + meta.bg + ';border:1px solid ' + meta.border + ';border-radius:5px;padding:0 6px;font-size:0.64rem;font-weight:800;">' + _ctEsc(c.type) + '</span>'
+                            + '<b style="font-size:0.84rem;">' + _ctEsc(c.title) + '</b></div>'
+                            + '<div style="font-size:0.78rem;color:#53657d;margin-top:3px;line-height:1.55;">' + _ctEsc(c.detail) + '</div>'
+                            + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:0.66rem;color:#7b8ca4;">'
+                            + '<span style="background:#f3f6fb;border:1px solid #e6edf7;border-radius:999px;padding:0 6px;font-weight:600;">' + _ctEsc(c.module) + '</span>'
+                            + (c.version ? '<span style="font-family:Consolas,monospace;color:#4b6a96;background:#eef4ff;border:1px solid #dbe8fb;border-radius:4px;padding:0 5px;">' + _ctEsc(c.version) + '</span>' : '')
+                            + status + '</div></div>';
+                    });
+                });
+                out += '</div></details>';
+            });
+            host.innerHTML = out;
         };
         // 更新卡片数字
         window._panzeAllData = [];
@@ -16977,7 +17230,7 @@ URL.revokeObjectURL(url);
             { name: '反馈中心', desc: '收集日常使用中的问题与建议，管理员处理修复后回传结果与状态确认。', features: ['提交问题/建议', '管理员处理并回传', '反馈状态跟踪'], guest: '读写', admin: '读写', detail: '游客可提交、查看自己的反馈；管理员可处理和回传。' }
         ]},
         { icon: '⚙️', name: '管理后台', pages: [
-            { name: '管理后台', desc: '数据备份、人员变动、邮箱管理、站点配置、SOP 7 阶段纳期、判责同步与系统日志；打开优学堂先飞书扫码（质量管理部白名单，7 天登录态）；邮箱名单由飞书通讯录每周一/四/日定时同步，离职会联动删除邮箱和人员站点。', features: ['飞书扫码门禁 / 身份识别 / 超级管理员权限管理', '邮箱通讯录同步 / 人员 / 站点 / 7 阶段纳期配置', '离职联动清理与审计日志'], guest: '不可进', admin: '读写', detail: '游客点击会被拦截；管理员可备份、配置、查看日志；纳期配置按 7 个阶段整体设置自然日，到期未完成只提醒一次；超级管理员可在「权限管理」改管理员、允许部门、额外邮箱和登录时长；飞书登录失败可用管理密码临时进入 10 分钟。' }
+            { name: '管理后台', desc: '数据备份、人员变动、邮箱管理、站点配置、SOP 7 阶段纳期、变动树、判责同步与系统日志；打开优学堂先飞书扫码（质量管理部白名单，7 天登录态）；邮箱名单由飞书通讯录每周一/四/日定时同步，离职会联动删除邮箱和人员站点。', features: ['飞书扫码门禁 / 身份识别 / 超级管理员权限管理', '邮箱通讯录同步 / 人员 / 站点 / 7 阶段纳期配置', '变动树：按日期记录每次新增/更新/修复/优化/部署/事故', '离职联动清理与审计日志'], guest: '不可进', admin: '读写', detail: '游客点击会被拦截；管理员可备份、配置、查看日志；纳期配置按 7 个阶段整体设置自然日，到期未完成只提醒一次；变动树随版本更新，可按日期、类型、关键词查看；超级管理员可在「权限管理」改管理员、允许部门、额外邮箱和登录时长；飞书登录失败可用管理密码临时进入 10 分钟。' }
         ]}
     ];
 
