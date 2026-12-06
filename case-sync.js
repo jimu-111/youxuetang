@@ -16,17 +16,15 @@
  * 每周一、三、五、日 9:00（北京时间 = UTC 1:00）由 GitHub Actions 在云端跑：
  *   ① 读飞书表，按「质检码」整理成案例（重复码：第 1 条为准，空字段用后面的补）；
  *   ② 读云端 manualCases；
- *   ③ 逐条比对：
+ *   ③ 逐条比对（以飞书源表为准）：
  *      - 表里新出现的质检码 → 新增；
- *      - 已有案例，表里哪一项变了 → 就用表里的（飞书优先）；
- *        表里没变的项 → 网页上手动改过的内容保留；
- *      - 表里没有、但上次是从飞书同步来的案例 → 删除；
- *      - 网页手动录入的案例（没有 _feishu 标记）永远不动；
+ *      - 已有案例 → 所有字段全部用表里的覆盖，网页手改不保留；
+ *      - 表里没有的培训案例 → 删除（含旧 /-行号 残留和页面手动录入的案例）；
+ *      - 页面手动案例如果要保留，必须先补进飞书源表；
  *   ④ 没变化 → 不写任何东西；有变化 → 写回云端并回读校验；
  *   ⑤ 有变化发一条飞书卡片，失败由工作流发红色告警卡片。
  *
- * 首次运行是「认领」：给现有案例打上 _feishu / _syncH 标记，不改任何内容；
- * 从第二次起才按「表里改了才更新」走。这样第一次不会把网页上手改过的内容冲掉。
+ * 首次运行也直接按源表覆盖；不再保留「认领时不改内容」的旧逻辑。
  *
  * 安全闸门（宁可这轮不同步，也不要把坏数据推上去）：
  *   ① 表读不到 / 表头没有「质检码」/ 解析出 0 条 → 中止
@@ -385,13 +383,14 @@ function mergeCases(cloudCases, tableCases) {
     }
   }
 
-  // 1) 删除：只删「上次从飞书同步来的」且表里已经没有的。
-  //    补真实质检码的行靠 _feishuRow 认出来，不删（下一步会把编号改成真实码）。
+  // 1) 删除：以飞书源表为准。
+  //    所有培训案例，只要质检码不在当前源表里，一律删除（含旧 /-行号 残留和页面手动案例）。
+  //    页面手动案例要先补进源表，否则下一次同步会被清掉。
   for (let i = result.length - 1; i >= 0; i--) {
     const c = result[i];
-    if (!c || c[FEISHU_MARK] !== 1) continue;
+    if (!c) continue;
+    if (!(c[FEISHU_MARK] === 1 || c.caseType === '培训案例' || isTrainingCase(c))) continue;
     if (tableCodes.has(c.qcCode)) continue;
-    if (c._feishuRow && tableRows.has(c._feishuRow)) continue;
     result.splice(i, 1);
     deleted++;
     deletedCodes.push(c.qcCode);
@@ -437,9 +436,10 @@ function mergeCases(cloudCases, tableCases) {
     }
 
     if (c[FEISHU_MARK] !== 1) {
-      // 首次运行「认领」：只打标记，不改内容
+      // 源表为准：首次认领也直接用源表字段覆盖
       c[FEISHU_MARK] = 1;
       c[HASH_FIELD] = curH;
+      for (const k of ALL_FIELDS) c[k] = t[k];
       if (viaRow) c.qcCode = t.qcCode;
       if (t._feishuRow) c._feishuRow = t._feishuRow; else if (viaRow) delete c._feishuRow;
       adopted++;
@@ -448,8 +448,9 @@ function mergeCases(cloudCases, tableCases) {
 
     const oldH = (c[HASH_FIELD] && typeof c[HASH_FIELD] === 'object') ? c[HASH_FIELD] : null;
     if (!oldH) {
-      // 有标记但没有指纹（理论上不该出现）：按认领处理，不覆盖内容
+      // 有标记但没有指纹（理论上不该出现）：同样以源表为准
       c[HASH_FIELD] = curH;
+      for (const k of ALL_FIELDS) c[k] = t[k];
       if (viaRow) c.qcCode = t.qcCode;
       if (t._feishuRow) c._feishuRow = t._feishuRow; else if (viaRow) delete c._feishuRow;
       adopted++;
@@ -461,12 +462,12 @@ function mergeCases(cloudCases, tableCases) {
 
     const changedFields = [];
     for (const k of ALL_FIELDS) {
-      if (oldH[k] !== curH[k]) {
-        c[k] = t[k];
-        changedFields.push(k);
-      }
+      if (oldH[k] !== curH[k]) changedFields.push(k);
+      // 源表为准：不管网页上有没有手改，字段全部按源表覆盖
+      c[k] = t[k];
     }
     c[HASH_FIELD] = curH;
+    c[FEISHU_MARK] = 1;
     if (t._feishuRow) c._feishuRow = t._feishuRow;
     else if (viaRow) delete c._feishuRow;
 
