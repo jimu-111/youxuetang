@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261206.5">
+    <meta name="yxt-ver" content="20261206.6">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -4154,8 +4154,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
-<div class="ym-note">最后核对：2026-12-06 · 适用版本：20261206.5。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
+<div class="ym-note">最后核对：2026-12-06 · 适用版本：20261206.6。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4189,7 +4189,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261206.5 · 最后核对 2026-12-06</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261206.6 · 最后核对 2026-12-06</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4235,6 +4235,8 @@ location.reload();</pre>
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
       // ==================== 2026-12 ====================
+      {date:'2026-12-06', type:'修复', module:'考试系统', title:'培训推送记录被启动迁移覆盖', detail:'停用启动时自动跑的 migrateOldPushRecords（它在本机为空时生成1条记录整份覆盖云端）；saveTrainingPushes / saveLearnPlanPushes 改为先读云端最新、合并后再写回，并回写本地。', version:'20261206.6', status:'local'},
+      {date:'2026-12-06', type:'修复', module:'考试系统', title:'恢复10条培训推送记录', detail:'从 feishuPushRecords 和 trainsession 还原 10 条（7/25~11/17），已写回 Supabase 和 Cloudflare KV；云端从 1 条恢复为 10 条，原 1 条已备份到 C:/tmp。', version:'20261206.6', status:'local'},
       {date:'2026-12-06', type:'更新', module:'新人培养', title:'复核职责两行改为系统名', detail:'「复核组定位、判责系统」改为「曼哈顿系统」，「单据流转、岗位边界」改为「雅典娜系统」；内容说明和链接不变。', version:'20261206.5', status:'local'},
       {date:'2026-12-06', type:'更新', module:'新人培养', title:'阶段四/五补模板链接', detail:'全检实操弹窗加「实操考试模板.xlsx」，模拟判责弹窗加「模拟判责模版.xlsx」；阶段完整考核表弹窗也显示模板链接。', version:'20261206.4', status:'local'},
       {date:'2026-12-06', type:'更新', module:'新人培养', title:'影子跟岗去掉模板链接', detail:'影子跟岗只记录跟岗笔记，不再挂模拟判责模板；模板链接移到阶段五模拟判责。', version:'20261206.4', status:'local'},
@@ -27806,15 +27808,78 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
             _syncPushKey(EXAM_HISTORY_KEY, val);
         });
     }
+    // 推送记录是整份 JSON 数组：写云端前必须先读云端最新再合并，避免空设备/旧设备整份覆盖（2026-12-06）
+    function _pushRecKey(r) {
+        if (!r) return '';
+        if (r.sessionId) return 'sid:' + r.sessionId;
+        if (r.planCode) return 'plan:' + r.planCode;
+        if (r.reportName) return 'rpt:' + r.reportName;
+        return 't:' + (r.time || '') + '|' + (r.type || '') + '|' + (r.reviewerName || '');
+    }
+    function _mergePushArrays(base, incoming) {
+        var out = [], map = {};
+        (Array.isArray(base) ? base : []).forEach(function(r) {
+            var k = _pushRecKey(r);
+            if (!k || map[k] !== undefined) return;
+            map[k] = out.length;
+            out.push(Object.assign({}, r));
+        });
+        (Array.isArray(incoming) ? incoming : []).forEach(function(r) {
+            var k = _pushRecKey(r);
+            if (!k) return;
+            if (map[k] === undefined) { map[k] = out.length; out.push(Object.assign({}, r)); }
+            else { out[map[k]] = Object.assign({}, out[map[k]], r); }
+        });
+        out.sort(function(a, b) { return String(a.time || '').localeCompare(String(b.time || '')); });
+        return out;
+    }
+    async function _fetchCloudPushRecords(key) {
+        try {
+            var r = await fetch(SUPABASE_URL + '/rest/v1/app_data?key=eq.' + encodeURIComponent(key) + '&select=value', {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            });
+            if (!r.ok) return null;
+            var rows = await r.json();
+            if (!Array.isArray(rows) || !rows[0]) return null;
+            var v = JSON.parse(rows[0].value);
+            return Array.isArray(v) ? v : null;
+        } catch (e) { return null; }
+    }
+    async function _savePushRecordsMerged(key, incoming) {
+        var local = [];
+        try { local = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+        if (!Array.isArray(local)) local = [];
+        var localMerged = _mergePushArrays(local, incoming);
+        // 本地先合并（不丢本机已有记录），页面立即能看到新记录
+        localStorage.setItem(key, JSON.stringify(localMerged));
+        var cloud = await _fetchCloudPushRecords(key);
+        if (cloud === null) {
+            // 云端读不到（402/离线）：退回原来的整份推送，至少把新记录送出去
+            _syncPushKey(key, JSON.stringify(localMerged));
+            return localMerged;
+        }
+        var merged = _mergePushArrays(cloud, localMerged);
+        var val = JSON.stringify(merged);
+        try {
+            var r = await fetch(SUPABASE_URL + '/rest/v1/app_data', {
+                method: 'POST',
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+                body: JSON.stringify({ key: key, value: val, updated_at: new Date().toISOString() })
+            });
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            localStorage.setItem(key, val);
+            return merged;
+        } catch (e) {
+            // 云端写失败：保留本地合并结果，交给原同步队列/KV 兜底重试
+            _syncPushKey(key, val);
+            return merged;
+        }
+    }
     function saveTrainingPushes(d) {
-        var val = JSON.stringify(d);
-        localStorage.setItem(TRAINING_PUSH_KEY, val);
-        _syncPushKey(TRAINING_PUSH_KEY, val);
+        _savePushRecordsMerged(TRAINING_PUSH_KEY, d).catch(function() {});
     }
     function saveLearnPlanPushes(d) {
-        var val = JSON.stringify(d);
-        localStorage.setItem(LEARNPLAN_PUSH_KEY, val);
-        _syncPushKey(LEARNPLAN_PUSH_KEY, val);
+        _savePushRecordsMerged(LEARNPLAN_PUSH_KEY, d).catch(function() {});
     }
     function _syncPushKey(key, val) {
         try {
@@ -31472,7 +31537,9 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         // 游客点入对应页面时按需拉取，不再每次打开都全量下载）
         setTimeout(function(){
             if (!isAdminMode()) return;
-            migrateOldPushRecords();
+            // 2026-12-06：停掉启动迁移。它在云端同步完成前跑，本机为空时会生成 1 条记录整份覆盖云端
+            // （培训推送记录因此丢过一次）；旧数据迁移不再自动执行。
+            // migrateOldPushRecords();
             initAutoPush();
             // 自动加载每日判责量数据（无需进管理后台，增量：只拉比缓存最新日期新的，2026-09-03 流量优化）
             // 2026-09-13 联动修复：这里原本自己解析云端行、直接覆写 window._panzeAllData，
