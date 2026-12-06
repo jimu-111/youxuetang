@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261206.2">
+    <meta name="yxt-ver" content="20261206.3">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -2206,7 +2206,7 @@
             var a=s.stageProgress.stage1||{status:{},pass:{}};
             return [
                 {key:"culture",item:"企业文化",doc:{label:"转转新版文化体系白皮书、公司业务流程（初入转转-回收第一课）",url:"https://zhuanspirit.feishu.cn/wiki/MwYowts2yiEdLVksZV3cuwf4nCe"},standard:"熟悉公司业务流程",status:a.status.culture,passed:a.pass.culture,upload:s.stageProgress.uploads?.["s1_culture"]},
-                {key:"materials",item:"资料下发",doc:{label:"复核 SOP、业务规则、红线清单、工具"},standard:"新人签收资料包",status:a.status.materials,passed:a.pass.materials,upload:s.stageProgress.uploads?.["s1_materials"]},
+                {key:"materials",item:"资料下发",doc:{label:"复核 SOP、业务规则、红线清单、工具",url:"https://zhuanspirit.feishu.cn/wiki/QD6KwrQkzip9kdkK7kFcbN3vnzg"},standard:"新人签收资料包",status:a.status.materials,passed:a.pass.materials,upload:s.stageProgress.uploads?.["s1_materials"]},
                 {key:"team",item:"团队融入",doc:{label:"岗位分工、站点规则、沟通群、导师"},standard:"入群、明确导师与对接人",status:a.status.team,passed:a.pass.team,upload:s.stageProgress.uploads?.["s1_team"]},
                 {key:"expectation",item:"预期对齐",doc:{label:"4 周节奏、考核标准、容错政策"},standard:"知晓培养目标与要求",status:a.status.expectation,passed:a.pass.expectation,upload:s.stageProgress.uploads?.["s1_expectation"]},
                 {key:"safetyOps",item:"安全操作规范",doc:{label:"安全生产全流程、风险规避、隐患排除、自救（质检中心综合安全培训）",url:"https://zhuanspirit.feishu.cn/file/IrGObIB4ColV3PxqBJ5c3uQ7nxe"},standard:"全程参与并通过安全考核",status:a.status.safetyOps,passed:a.pass.safetyOps,upload:s.stageProgress.uploads?.["s1_safetyOps"],required:true},
@@ -2225,20 +2225,22 @@
             ];
         }, checkCompletion:s=>{ var a=s.stageProgress.stage2||{}; return !!(a.business&&a.warehouse&&a.mapPassed&&a.onlinePassed&&a.practicalPassed); }, getScore:s=>{ var a=s.stageProgress.stage2||{}; var scores=[a.business?100:0,a.warehouse?100:0,Math.min(100,a.mapRate||0),Math.min(100,a.onlineScore||0),Math.min(100,a.practicalScore||0)]; return Math.round(scores.reduce(function(x,y){return x+y;},0)/5); }
         },
-        { id:2, name:"三、复核业务与系统 + 跟岗带教", sub:"4天 · 系统 / 判责 / 跟岗", weight:0.15, standards:"9项全部通过", returnRule:"不通过留在本阶段", tableHeaders:["模块","子模块","学习内容","完成标准","是否通过","记录上传"], getRows:s=>{
+        { id:2, name:"三、复核业务与系统 + 跟岗带教", sub:"4天 · 系统 / 判责 / 跟岗", weight:0.15, standards:"11项全部通过", returnRule:"不通过留在本阶段", tableHeaders:["模块","子模块","学习内容","完成标准","是否通过","记录上传"], getRows:s=>{
             var a=s.stageProgress.stage3||{};
             return [
-                {key:"responsibility",item:"复核职责",doc:{label:"复核组定位、判责系统、单据流转、岗位边界",url:"https://zhuanspirit.feishu.cn/wiki/MRbowELQ5im3sok0l90cPtaNnkg"},standard:"能口述复核全流程",passed:a.responsibility,upload:s.stageProgress.uploads?.["s3_responsibility"]},
-                {key:"orderType",item:"订单类型",doc:{label:"常规单、大差额单、修复单、豁免单、申诉单识别"},standard:"能识别各类订单",passed:a.orderType,upload:s.stageProgress.uploads?.["s3_orderType"]},
+                {key:"responsibility",item:"复核职责 · 复核组定位、判责系统",doc:{label:"复核组定位、判责系统",url:"https://zhuanspirit.feishu.cn/docx/Av5CdYKQIozbqcxmIgCcbFqNn2c"},standard:"能说明复核组定位与判责系统",passed:a.responsibility,upload:s.stageProgress.uploads?.["s3_responsibility"]},
+                {key:"responsibility2",item:"复核职责 · 单据流转、岗位边界",doc:{label:"单据流转、岗位边界",url:"https://zhuanspirit.feishu.cn/wiki/MRbowELQ5im3sok0l90cPtaNnkg"},standard:"能说明单据流转与岗位边界",passed:a.responsibility2,upload:s.stageProgress.uploads?.["s3_responsibility2"]},
+                {key:"orderType",item:"订单类型",doc:{label:"常规单、大差额单、修复单、豁免单、申诉单识别",url:"https://zhuanspirit.feishu.cn/file/HRAPbA11moNFksxh760cc066nNb"},standard:"能识别各类订单",passed:a.orderType,upload:s.stageProgress.uploads?.["s3_orderType"]},
+                {key:"photo",item:"瑕疵拍照",doc:{label:"判责照片、瑕疵图拍摄方法和要求",url:"https://zhuanspirit.feishu.cn/file/DvyUbDtAjoSHpsx456ScZ89UnCc"},standard:"能按规范拍摄判责照片和瑕疵图",passed:a.photo,upload:s.stageProgress.uploads?.["s3_photo"]},
                 {key:"appeal",item:"申诉与修复",doc:{label:"申诉成立/不成立口径、修复单处理流程",url:"https://zhuanspirit.feishu.cn/docx/XDDddrkmPoyRlPxGWcNcde2Sncr"},standard:"能说明申诉与修复路径",passed:a.appeal,upload:s.stageProgress.uploads?.["s3_appeal"]},
                 {key:"shadow",item:"影子跟岗",doc:{label:"旁听真实单据、记录判责理由（跟岗笔记）",url:"https://zhuanspirit.feishu.cn/file/GaPkb88oEoF83sx3D3Cc69nUndg"},standard:"跟岗笔记≥1份",passed:a.shadow,upload:s.stageProgress.uploads?.["s3_shadow"]},
-                {key:"repeat",item:"复述复核",doc:{label:"复述判断思路、导师纠偏（手机/平板逻辑库）"},standard:"关键场景无原则性偏差",passed:a.repeat,upload:s.stageProgress.uploads?.["s3_repeat"]},
+                {key:"repeat",item:"判责逻辑库",doc:{label:"手机/平板逻辑库",urls:[{label:"①",url:"https://zhuanspirit.feishu.cn/wiki/SbUhw3sggiPFG4kC1b7ckzsynKg"},{label:"②",url:"https://zhuanspirit.feishu.cn/wiki/WxVkwV5nRi5CKXkxAjFcIy7Lnqb"}]},standard:"关键场景无原则性偏差",passed:a.repeat,upload:s.stageProgress.uploads?.["s3_repeat"]},
                 {key:"cases",item:"高频案例",doc:{label:"误判、漏判、漏传等新手易错案例"},standard:"错题笔记归档",passed:a.cases,upload:s.stageProgress.uploads?.["s3_cases"]},
                 {key:"qa",item:"每日答疑",doc:{label:"每日 30 分钟答疑"},standard:"当日疑问清零并记录",passed:a.qa,upload:s.stageProgress.uploads?.["s3_qa"]},
                 {key:"review",item:"阶段复盘",doc:{label:"第 2 周末一对一复盘，形成补训清单"},standard:"形成补训清单",passed:a.review,upload:s.stageProgress.uploads?.["s3_review"]},
-                {key:"exam",item:"判责标准",doc:{label:"判责标准、差额认定、责任区分、风险红线（手机题库）"},standard:"考试通过",passed:a.examPassed,value:a.examScore||0,unit:"分",exam:true}
+                {key:"exam",item:"判责标准",doc:{label:"判责标准、差额认定、责任区分、风险红线（手机题库）",url:"https://zhuanspirit.feishu.cn/wiki/VwgLwehlBipwIgkM1hGcgZidncg"},standard:"考试通过",passed:a.examPassed,value:a.examScore||0,unit:"分",exam:true}
             ];
-        }, checkCompletion:s=>{ var a=s.stageProgress.stage3||{}; return !!(a.responsibility&&a.orderType&&a.examPassed&&a.appeal&&a.shadow&&a.repeat&&a.cases&&a.qa&&a.review); }, getScore:s=>{ var a=s.stageProgress.stage3||{}; var scores=[a.responsibility?100:0,a.orderType?100:0,Math.min(100,a.examScore||0),a.appeal?100:0,a.shadow?100:0,a.repeat?100:0,a.cases?100:0,a.qa?100:0,a.review?100:0]; return Math.round(scores.reduce(function(x,y){return x+y;},0)/9); }
+        }, checkCompletion:s=>{ var a=s.stageProgress.stage3||{}; return !!(a.responsibility&&a.responsibility2&&a.orderType&&a.photo&&a.examPassed&&a.appeal&&a.shadow&&a.repeat&&a.cases&&a.qa&&a.review); }, getScore:s=>{ var a=s.stageProgress.stage3||{}; var scores=[a.responsibility?100:0,a.responsibility2?100:0,a.orderType?100:0,a.photo?100:0,Math.min(100,a.examScore||0),a.appeal?100:0,a.shadow?100:0,a.repeat?100:0,a.cases?100:0,a.qa?100:0,a.review?100:0]; return Math.round(scores.reduce(function(x,y){return x+y;},0)/11); }
         },
         { id:3, name:"四、全检实操", sub:"2天 · 50台 · 3次机会", weight:0.15, standards:"通过率≥90%", returnRule:"每次不达标发卡片；3次不过进入新人评估", tableHeaders:["考试次数","项目","模板链接","标准","通过率(%)","是否通过","记录上传"], getRows:s=>{ return (s.stageProgress.fullCheckScores||[]).map((score,idx)=>({attempt:idx+1,item:`第${idx+1}次考试`,standard:"≥90%",value:score,unit:"%",passed:score>=90})); }, extraFile:true,
           checkCompletion:s=>s.stageProgress.fullCheckPassed, getScore:s=>Math.max(0,...(s.stageProgress.fullCheckScores||[]))
@@ -2335,7 +2337,7 @@
             // 2026-12-04：新人 SOP 7 阶段新增字段
             this.stageProgress.stage1={ status:{culture:false,materials:false,team:false,expectation:false,safetyOps:false,safetyGroup:false}, pass:{culture:false,materials:false,team:false,expectation:false,safetyOps:false,safetyGroup:false} };
             this.stageProgress.stage2={ business:false,warehouse:false,mapRate:0,mapPassed:false,onlineScore:0,onlinePassed:false,practicalScore:0,practicalPassed:false };
-            this.stageProgress.stage3={ responsibility:false,orderType:false,examScore:0,examPassed:false,examPushStatus:'',examCode:'',examAttempts:0,examRegenCount:0,appeal:false,shadow:false,repeat:false,cases:false,qa:false,review:false };
+            this.stageProgress.stage3={ responsibility:false,responsibility2:false,orderType:false,photo:false,examScore:0,examPassed:false,examPushStatus:'',examCode:'',examAttempts:0,examRegenCount:0,appeal:false,shadow:false,repeat:false,cases:false,qa:false,review:false };
             this.stageProgress.stage6={ businessExamScore:0,businessExamPassed:false,businessExamPushStatus:'',businessExamCode:'',businessExamAttempts:0,businessExamRegenCount:0,practicalDocs:false,accuracy:false,tools:{split:false,warning:false,kb:false,yxt:false,dashboard:false},appeal:false,evalShown:false };
             this.stageProgress.uploads={};
             this.stageProgress.choiceSet={};
@@ -2470,7 +2472,7 @@
         }
         // 旧师傅带教 = 新阶段三之前，阶段三免修
         if(old>=2){
-            sp.stage3.responsibility=true; sp.stage3.orderType=true;
+            sp.stage3.responsibility=true; sp.stage3.responsibility2=true; sp.stage3.orderType=true; sp.stage3.photo=true;
             sp.stage3.examScore=Math.max(85,sp.stage3.examScore||0); sp.stage3.examPassed=true;
             sp.stage3.appeal=true; sp.stage3.shadow=true; sp.stage3.repeat=true;
             sp.stage3.cases=true; sp.stage3.qa=true; sp.stage3.review=true;
@@ -2502,9 +2504,11 @@
         } else if(old===1){
             s.stage=2;
             sp.stage3.responsibility=!!sp.responsibility;
+            sp.stage3.responsibility2=!!sp.mentorComplete;
             sp.stage3.examPassed=!!sp.judgment;
             sp.stage3.examScore=sp.judgment?85:0;
             sp.stage3.orderType=!!sp.mentorComplete;
+            sp.stage3.photo=!!sp.mentorComplete;
             sp.stage3.appeal=!!sp.mentorComplete;
             sp.stage3.shadow=!!sp.mentorComplete;
             sp.stage3.repeat=!!sp.mentorComplete;
@@ -2603,8 +2607,16 @@
 
     function _sopDocHtml(doc) {
         if (!doc) return '';
+        var label = doc.label ? escapeHtml(doc.label) : '';
+        if (Array.isArray(doc.urls) && doc.urls.length) {
+            var links = doc.urls.map(function(u, i) {
+                var text = (u && u.label) ? u.label : ('链接' + (i + 1));
+                return '<a href="' + escapeHtml((u && u.url) || '#') + '" target="_blank" style="color:#2a5298;text-decoration:underline;">' + escapeHtml(text) + '</a>';
+            }).join(' / ');
+            return (label ? label + ' ' : '') + links;
+        }
         if (doc.url) return '<a href="' + escapeHtml(doc.url) + '" target="_blank" style="color:#2a5298;text-decoration:underline;">' + escapeHtml(doc.label || '打开文档') + '</a>';
-        return escapeHtml(doc.label || '');
+        return label;
     }
     function _sopBadge(passed) {
         return passed ? '<span class="pass-badge">通过</span>' : '<span class="fail-badge">未通过</span>';
@@ -2772,7 +2784,7 @@
         if (stageId === 2) {
             var a = student.stageProgress.stage3 || {};
             return Number(student.stage) >= 2 &&
-                !!a.responsibility && !!a.orderType && !!a.appeal && !!a.shadow &&
+                !!a.responsibility && !!a.responsibility2 && !!a.orderType && !!a.photo && !!a.appeal && !!a.shadow &&
                 !!a.repeat && !!a.cases && !!a.qa && !!a.review;
         }
         if (stageId === 5) {
@@ -3356,7 +3368,7 @@
         let body='<table class="stage-detail-table"><thead><tr><th>考核项目</th><th>学习内容</th><th>标准要求</th><th>成绩</th><th>是否通过</th></tr></thead><tbody>';
         rows.forEach(function(r){
             let doc='';
-            if(r.doc){ doc = r.doc.url ? '<a href="'+escapeHtml(r.doc.url)+'" target="_blank" style="color:#2a5298;text-decoration:underline;">'+escapeHtml(r.doc.label)+'</a>' : escapeHtml(r.doc.label||''); }
+            if(r.doc){ doc = _sopDocHtml(r.doc); }
             let val=(r.value===undefined||r.value===null)?'—':(r.value+(r.unit||''));
             body+='<tr><td>'+escapeHtml(r.item||'')+'</td><td>'+doc+'</td><td>'+escapeHtml(r.standard||'')+'</td><td>'+val+'</td><td>'+(r.passed?'通过':'—')+'</td></tr>';
         });
@@ -3444,7 +3456,7 @@
                     const sp=s.stageProgress||{};
                     if(idx===0){ const p=(sp.stage1&&sp.stage1.pass)||{}; metricsText = `完成 ${['culture','materials','team','expectation','safetyOps','safetyGroup'].filter(k=>p[k]).length}/6`; }
                     else if(idx===1){ const a=sp.stage2||{}; metricsText = `地图${a.mapRate||0}% · 线上${a.onlineScore||0} · 实操${a.practicalScore||0}`; }
-                    else if(idx===2){ const a=sp.stage3||{}; metricsText = `已完成 ${['responsibility','orderType','examPassed','appeal','shadow','repeat','cases','qa','review'].filter(k=>a[k]).length}/9`; }
+                    else if(idx===2){ const a=sp.stage3||{}; metricsText = `已完成 ${['responsibility','responsibility2','orderType','photo','examPassed','appeal','shadow','repeat','cases','qa','review'].filter(k=>a[k]).length}/11`; }
                     else if(idx===3) metricsText = `📝全检:${sp.fullCheckPassed?'✅通过':`❌${sp.fullCheckAttempts||0}/3`}`;
                     else if(idx===4) metricsText = `🎯模拟:${sp.mockPassed?'✅通过':`❌${sp.mockAttempts||0}/3`}`;
                     else if(idx===5){ const a=sp.stage6||{}; const t=a.tools||{}; let n=0; if(a.businessExamPassed)n++; if(a.practicalDocs)n++; if(a.accuracy)n++; if(a.appeal)n++; if(['split','warning','kb','yxt','dashboard'].every(k=>t[k]))n++; metricsText=`复核-品控 ${n}/5`; }
@@ -3986,7 +3998,7 @@
 <table class="ym-table"><thead><tr><th>阶段</th><th>默认纳期</th><th>关键通过标准</th></tr></thead><tbody>
 <tr><td>1 初入转转 + 安全培训</td><td>1 天</td><td>6 项完成；安全操作规范、复核组安全规范记录必传</td></tr>
 <tr><td>2 业务熟悉 + 质检标准学习</td><td>2 天</td><td>业务与大仓流程通过；学习地图 100%；线上/实操 ≥90</td></tr>
-<tr><td>3 复核业务与系统 + 跟岗带教</td><td>4 天</td><td>9 项通过；判责标准考试手机题库 20 题 ≥85</td></tr>
+<tr><td>3 复核业务与系统 + 跟岗带教</td><td>4 天</td><td>11 项全部通过（含判责标准考试：手机题库 20 题 ≥85）</td></tr>
 <tr><td>4 全检实操</td><td>2 天</td><td>50 台，通过率 ≥90%，3 次机会</td></tr>
 <tr><td>5 模拟判责</td><td>2 天</td><td>50 单，通过率 ≥90%，3 次机会</td></tr>
 <tr><td>6 复核-品控</td><td>1 天</td><td>业务笔试、实操单据、复核准确率、工具操作、申诉质量 5 项全过</td></tr>
@@ -4140,8 +4152,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
-<div class="ym-note">最后核对：2026-12-06 · 适用版本：20261206.2。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
+<div class="ym-note">最后核对：2026-12-06 · 适用版本：20261206.3。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4175,7 +4187,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261206.2 · 最后核对 2026-12-06</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261206.3 · 最后核对 2026-12-06</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4221,10 +4233,15 @@ location.reload();</pre>
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
       // ==================== 2026-12 ====================
-      {date:'2026-12-06', type:'新增', module:'管理后台', title:'管理后台新增「变动树」', detail:'把桌面变动树搬进管理后台（卡片 + 详情，114 条）；功能与权限页、使用手册同步补入口；数据随 index.html 发布，不占云端。以后每次内容变动同步补一条。', version:'20261206.2', status:'wait'},
-      {date:'2026-12-06', type:'更新', module:'案例库', title:'培训案例同步改为「以飞书源表为准」', detail:'源表新增→页面新增、源表修改→页面覆盖、源表删除→页面删除；网页手改不再保留，页面手动案例必须先补进源表。云端已从 339 条清理到 323 条。', version:'20261206.2', status:'wait'},
-      {date:'2026-12-06', type:'更新', module:'管理后台', title:'纳期配置改成 SOP 7 阶段整体纳期', detail:'7 个阶段各配一个自然日天数，不再显示假检查项；功能与权限页、使用手册、更新记录同步改完。', version:'20261206.2', status:'wait'},
-      {date:'2026-12-06', type:'修复', module:'培训案例', title:'案例数与源表对不上（339 vs 323）', detail:'根因是无码行用「/-行号」编号，源表行号变化后旧编号未删除，累积 16 条；另有 1 条手动案例和 1 条重复质检码。已把手动案例补进源表第 324 行，并清理云端。', version:'20261206.2', status:'wait'},
+      {date:'2026-12-06', type:'更新', module:'新人培养', title:'阶段三补齐资料链接', detail:'资料下发、订单类型、判责标准三项补飞书链接；判责标准考试仍在最后，只加链接未移动。', version:'20261206.3', status:'local'},
+      {date:'2026-12-06', type:'更新', module:'新人培养', title:'复核职责拆成两个子模块', detail:'拆为「复核组定位、判责系统」和「单据流转、岗位边界」两行，分别带 docx / wiki 链接；阶段三从 9 项变 11 项。', version:'20261206.3', status:'local'},
+      {date:'2026-12-06', type:'新增', module:'新人培养', title:'阶段三新增「瑕疵拍照」', detail:'放在订单类型下方，内容为判责照片、瑕疵图拍摄方法和要求，带飞书文件链接。', version:'20261206.3', status:'local'},
+      {date:'2026-12-06', type:'更新', module:'新人培养', title:'「复述复核」改名「判责逻辑库」', detail:'保留原 repeat 进度，不重置；内容区显示手机/平板逻辑库 ① / ② 两个链接。', version:'20261206.3', status:'local'},
+      {date:'2026-12-06', type:'部署', module:'上线', title:'20261206.2 上传并逐字节核验', detail:'index.html 20261206.2 与 case-sync.js 已上传 GitHub main，线上与本地逐字节一致；管理后台变动树已生效。', version:'20261206.2', status:'live'},
+      {date:'2026-12-06', type:'新增', module:'管理后台', title:'管理后台新增「变动树」', detail:'把桌面变动树搬进管理后台（卡片 + 详情）；功能与权限页、使用手册同步补入口；数据随 index.html 发布，不占云端。以后每次内容变动同步补一条。', version:'20261206.2', status:'live'},
+      {date:'2026-12-06', type:'更新', module:'案例库', title:'培训案例同步改为「以飞书源表为准」', detail:'源表新增→页面新增、源表修改→页面覆盖、源表删除→页面删除；网页手改不再保留，页面手动案例必须先补进源表。云端已从 339 条清理到 323 条。', version:'20261206.2', status:'live'},
+      {date:'2026-12-06', type:'更新', module:'管理后台', title:'纳期配置改成 SOP 7 阶段整体纳期', detail:'7 个阶段各配一个自然日天数，不再显示假检查项；功能与权限页、使用手册、更新记录同步改完。', version:'20261206.2', status:'live'},
+      {date:'2026-12-06', type:'修复', module:'培训案例', title:'案例数与源表对不上（339 vs 323）', detail:'根因是无码行用「/-行号」编号，源表行号变化后旧编号未删除，累积 16 条；另有 1 条手动案例和 1 条重复质检码。已把手动案例补进源表第 324 行，并清理云端。', version:'20261206.2', status:'live'},
     
       {date:'2026-12-05', type:'更新', module:'新人培养', title:'新人培养从 5 阶段改为 SOP 7 阶段', detail:'初入+安全 1 天 → 业务+标准 2 天 → 系统+带教 4 天 → 全检 2 天 → 模拟 2 天 → 复核-品控 1 天 → 正式判责 28 天；在培人员自动迁移，档案馆旧学员保持 5 阶段显示。', version:'20261205.1', status:'live'},
       {date:'2026-12-05', type:'新增', module:'新人培养', title:'阶段三「判责标准」手机题库考试', detail:'20 题、100 分/40 分钟、≥85 通过；放在阶段三最后一项，前 8 项全过后才能推送；推送后原地刷新状态。', version:'20261205.1', status:'live'},
@@ -17209,7 +17226,7 @@ URL.revokeObjectURL(url);
     const YXG_MODULES = [
         { icon: '🎓', name: '新人培养', pages: [
             { name: '仪表盘', desc: '新人 SOP 7 阶段培训进度、完成率、学员分布、各阶段在培人数及最新动态的综合概览。', features: ['7 阶段培训进度、完成率、站点分布一屏看', '点学员卡片查看培训档案', '阶段人数和最新动态实时更新'], guest: '只读', admin: '只读', detail: '游客和管理员都只能查看，不改数据。' },
-            { name: '新人进度', desc: '按站点查看 SOP 7 阶段培训详情，集中展示学员信息、阶段考核、培训档案与纳期状态。', features: ['7 阶段进度、纳期状态与掉队预警', '阶段考核、考试、记录上传、阶段评估', '正式判责 4 周人效/失误与出勤'], guest: '只读', admin: '编辑', detail: '游客看名单和档案；管理员可录入、改阶段、补考放行、归档、退回。' }
+            { name: '新人进度', desc: '按站点查看 SOP 7 阶段培训详情，集中展示学员信息、阶段考核、培训档案与纳期状态。', features: ['7 阶段进度、纳期状态与掉队预警', '阶段三 11 项考核、考试、记录上传、阶段评估', '正式判责 4 周人效/失误与出勤'], guest: '只读', admin: '编辑', detail: '游客看名单和档案；管理员可录入、改阶段、补考放行、归档、退回。' }
         ]},
         { icon: '🗺️', name: '学习地图', pages: [
             { name: '学习地图', desc: '全品类理论学习资料与全员学习进度；按失误短板生成个人学习计划，支持推送。', features: ['9 个学习分区、课程分类聚合', '全员学习进度看板', '按失误生成个人学习计划并推送'], guest: '只读', admin: '编辑', detail: '游客可浏览并点「从飞书同步数据」；管理员除同步外没有额外编辑入口。' }
