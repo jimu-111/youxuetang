@@ -508,6 +508,104 @@ async function writePushRecords(pushRecords) {
     console.log('  📋 推送记录已写：' + summary.join('，'));
 }
 
+// ==================== 站点品控提醒（2026-12-07） ====================
+// 只接周一自动推送：按站点汇总本轮考试/培训/学习记录。
+// 单类型 → 对应卡片；多类型 → 合并卡；只发站点品控，考生本人卡片不变。
+async function sendQcReminders(pushRecords, emails, appToken) {
+    if (!pushRecords || !pushRecords.length) return;
+    emails = emails || {};
+    var siteMap = {}, siteCfg = { sites: [] };
+    try { siteMap = (await supabaseGet('adminPersonSiteMap')) || {}; } catch (e) {}
+    try { siteCfg = (await supabaseGet('siteConfigData')) || { sites: [] }; } catch (e) {}
+    var bySite = {};
+    pushRecords.forEach(function (r) {
+        var name = String(r.reviewerName || '').trim();
+        if (!name) return;
+        var site = String(siteMap[name] || r.site || '').trim();
+        if (!site || site === '直属') return;
+        var type = r.type === 'exam' ? 'exam' : (r.type === 'train' ? 'train' : (r.type === 'learn' ? 'learn' : ''));
+        if (!type) return;
+        if (!bySite[site]) bySite[site] = { exam: [], train: [], learn: [] };
+        if (bySite[site][type].some(function (x) { return x.name === name; })) return;
+        var link = '';
+        if (type === 'train' && r.reportName) link = SITE_URL + '?report=' + encodeURIComponent(r.reportName);
+        if (type === 'learn' && r.planCode) link = SITE_URL + '?learnPlan=' + encodeURIComponent(r.planCode);
+        bySite[site][type].push({ name: name, time: r.pushedAt || new Date().toISOString(), link: link });
+    });
+    // 品控负责人（不是组长）：成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀
+    // 组长：成都唐洲 / 青岛李玥 / 深圳陈佳鹏 / 郑州张振珀；提醒卡只发品控
+    var QC_FALLBACK = { '成都': '徐行', '青岛': '孙伟', '深圳': '孙俊', '郑州': '张振珀' };
+    function qcForSite(site) {
+        var sites = Array.isArray(siteCfg.sites) ? siteCfg.sites : [];
+        var s = sites.filter(function (x) { return x && x.name === site; })[0];
+        // 四个站点的品控负责人（不是组长）；优先按这张表取邮箱
+        var fb = QC_FALLBACK[site];
+        if (fb && emails[fb]) return { name: fb, email: emails[fb] };
+        if (s && s.supervisorEmail) return { name: s.supervisor || site + '品控', email: s.supervisorEmail };
+        if (s && s.supervisor && emails[s.supervisor]) return { name: s.supervisor, email: emails[s.supervisor] };
+        return null;
+    }
+    function namesText(arr) {
+        return arr.map(function (x) { return x.link ? '[' + x.name + '](' + x.link + ')' : x.name; }).join('、');
+    }
+    function expiryText(arr) {
+        var times = arr.map(function (x) { return Date.parse(x.time); }).filter(function (t) { return !isNaN(t); });
+        if (!times.length) return '24 小时';
+        var d = new Date(Math.min.apply(null, times) + 24 * 3600 * 1000 + 8 * 3600 * 1000);
+        var mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        var dd = String(d.getUTCDate()).padStart(2, '0');
+        var hh = String(d.getUTCHours()).padStart(2, '0');
+        var mi = String(d.getUTCMinutes()).padStart(2, '0');
+        return '24 小时（至 ' + mm + '-' + dd + ' ' + hh + ':' + mi + '）';
+    }
+    var typeTitle = { exam: '考试', train: '培训', learn: '学习' };
+    var typeLabel = { exam: '考试', train: '培训', learn: '学习计划' };
+    var typeIcon = { exam: '📝', train: '📚', learn: '🗺️' };
+    var typeTemplate = { exam: 'orange', train: 'turquoise', learn: 'blue' };
+    for (var site of Object.keys(bySite)) {
+        var d = bySite[site];
+        var types = ['exam', 'train', 'learn'].filter(function (t) { return d[t].length; });
+        if (!types.length) continue;
+        var qc = qcForSite(site);
+        if (!qc || !qc.email) { console.log('  ⚠️ 品控提醒跳过：' + site + ' 没找到品控邮箱'); continue; }
+        var card;
+        if (types.length === 1) {
+            var t = types[0], arr = d[t];
+            var content = '**本周有 ' + arr.length + ' 人收到' + typeLabel[t] + '推送，请督促尽快完成：**\n' + namesText(arr) + '\n\n**有效期：** ' + expiryText(arr);
+            var actionText = t === 'exam' ? '查看考试记录' : t === 'train' ? '查看培训记录' : '查看学习记录';
+            var actions = [{ tag: 'button', text: { tag: 'plain_text', content: actionText }, type: 'primary', url: SITE_URL }];
+            if (t !== 'exam' && arr.length === 1 && arr[0].link) {
+                actions.unshift({ tag: 'button', text: { tag: 'plain_text', content: t === 'train' ? '📖 打开培训内容' : '🗺️ 打开学习计划' }, type: 'primary', url: arr[0].link });
+            }
+            card = { config: { wide_screen_mode: true }, header: { title: { tag: 'plain_text', content: typeIcon[t] + ' 站点' + typeTitle[t] + '提醒 · ' + site }, template: typeTemplate[t] }, elements: [{ tag: 'div', text: { tag: 'lark_md', content: content } }, { tag: 'action', actions: actions }] };
+        } else {
+            var parts = [];
+            if (d.exam.length) parts.push('📝 **考试（' + d.exam.length + ' 人）**\n' + namesText(d.exam));
+            if (d.train.length) parts.push('📚 **培训（' + d.train.length + ' 人）**\n' + namesText(d.train));
+            if (d.learn.length) parts.push('🗺️ **学习计划（' + d.learn.length + ' 人）**\n' + namesText(d.learn));
+            var all = d.exam.concat(d.train, d.learn);
+            var uniqPeople = {};
+            all.forEach(function (x) { uniqPeople[x.name] = 1; });
+            var content2 = '**本周共 ' + Object.keys(uniqPeople).length + ' 人收到推送，请督促尽快完成：**\n\n' + parts.join('\n\n') + '\n\n**有效期：** ' + expiryText(all);
+            var acts = [];
+            if (d.exam.length) acts.push({ tag: 'button', text: { tag: 'plain_text', content: '查看考试记录' }, type: 'primary', url: SITE_URL });
+            if (d.train.length) acts.push({ tag: 'button', text: { tag: 'plain_text', content: '查看培训记录' }, type: 'primary', url: SITE_URL });
+            if (d.learn.length) acts.push({ tag: 'button', text: { tag: 'plain_text', content: '查看学习记录' }, type: 'primary', url: SITE_URL });
+            card = { config: { wide_screen_mode: true }, header: { title: { tag: 'plain_text', content: '📌 ' + site + '站点 · 本周推送提醒' }, template: 'purple' }, elements: [{ tag: 'div', text: { tag: 'lark_md', content: content2 } }, { tag: 'action', actions: acts }] };
+        }
+        if (process.env.QC_DRY_RUN === '1') {
+            console.log('  🧪 [DRY] 品控提醒 → ' + site + ' ' + qc.name + '：' + JSON.stringify(card).slice(0, 300));
+            continue;
+        }
+        try {
+            await sendCard(qc.email, card, appToken);
+            console.log('  🧑‍💼 品控提醒 → ' + site + ' ' + qc.name + '（' + types.join('/') + '）');
+        } catch (e) {
+            console.log('  ⚠️ 品控提醒失败：' + site + ' ' + qc.name + '：' + e.message);
+        }
+    }
+}
+
 async function sendCard(email, card, token) {
     const body = JSON.stringify({ receive_id: email, msg_type: 'interactive', content: JSON.stringify(card) });
     const r = await fetch('https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=email', {
@@ -1252,6 +1350,8 @@ async function main() {
     } else if (PHASE === 'full') {
         // 写推送记录（供网页「培训推送记录」「学习地图推送记录」查看）
         await writePushRecords(pushRecords);
+        // 站点品控提醒：本轮考试/培训/学习汇总，单类型发单卡，多类型发合并卡
+        await sendQcReminders(pushRecords, emails, appToken);
         // 标记已推送（防止下周重复发送）
         await fetch(SUPABASE_URL + '/rest/v1/app_data', {
             method: 'POST',
