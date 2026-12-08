@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261207.1">
+    <meta name="yxt-ver" content="20261208.1">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -3783,7 +3783,7 @@
                     </select>
                 </div>
                 <div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;display:block;margin-bottom:4px;">入职日期 *</label><input id="addStuJoinDate" type="date" value="${new Date().toISOString().slice(0,10)}" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;"></div>
-                <div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;display:block;margin-bottom:4px;">邮箱（选填）</label><input id="addStuEmail" type="text" placeholder="未填则发卡片给徐行补录" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;"></div>
+                <div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;display:block;margin-bottom:4px;">邮箱（选填）</label><input id="addStuEmail" type="text" placeholder="未填则发卡片给对应站点品控补录" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;"></div>
                 <div style="margin-bottom:14px;"><label style="font-weight:600;color:#1f3a6b;display:block;margin-bottom:4px;">初始阶段</label>
                     <select id="addStuStage" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:0.95rem;">
                         <option value="0">阶段一：初入转转 + 安全培训</option>
@@ -3850,7 +3850,7 @@
             students.push(stu);
             saveToLocal();
             logAdminAction('学员管理', '添加学员', name + '（ID ' + stu.id + '）→ ' + site + '，入职 ' + joinDate + '，初始阶段' + (stage+1));
-            // 联动：人员变动（入职）+ 人员管理（站点）+ 邮箱管理（姓名/邮箱），无邮箱发卡片给徐行补录
+            // 联动：人员变动（入职）+ 人员管理（站点）+ 邮箱管理（姓名/邮箱），无邮箱发卡片给对应站点品控补录
             linkNewStudent(name, site, joinDate, email);
             addOverlay.remove();
             if(parentOverlay) { parentOverlay.remove(); showFrontendAdminModal(); }
@@ -3859,8 +3859,18 @@
         document.getElementById('addStuName').addEventListener('keydown', (e) => { if(e.key === 'Enter') document.getElementById('confirmAddStuBtn').click(); });
     }
 
-    // ===== 添加学员联动：人员变动（入职）+ 人员管理（站点）+ 邮箱管理（姓名/邮箱），无邮箱发卡片给徐行补录 =====
+    // ===== 添加学员联动：人员变动（入职）+ 人员管理（站点）+ 邮箱管理（姓名/邮箱），无邮箱发卡片给站点品控补录 =====
     const XUHANG_EMAIL = 'xuhang02@zhuanzhuan.com';
+    // 站点品控（收补录邮箱卡片，不是组长）：成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀
+    const SITE_QC_FALLBACK = { '成都': '徐行', '青岛': '孙伟', '深圳': '孙俊', '郑州': '张振珀' };
+    function getSiteQcForEmail(site) {
+        var sc = (typeof getSiteByName === 'function') ? getSiteByName(site) : null;
+        var qcName = SITE_QC_FALLBACK[site] || (sc && sc.supervisor) || '';
+        var emails = getPersonnelEmails() || {};
+        var email = (qcName && emails[qcName]) || (sc && sc.supervisorEmail) || (sc && sc.supervisor && emails[sc.supervisor]) || '';
+        if (email) return { name: qcName || site + '品控', email: email, fallback: false };
+        return { name: '徐行', email: XUHANG_EMAIL, fallback: true };
+    }
     function linkNewStudent(name, site, joinDate, email) {
         // 0. 如果之前在离职名单里，重新添加学员视为复职，先清掉离职标记
         if (clearDepartedMark(name)) logAdminAction('人员变动', '联动恢复在职', name);
@@ -3884,18 +3894,19 @@
         em[name] = finalEmail;
         savePersonnelEmails(em);
         logAdminAction('邮箱管理', '联动添加姓名', name + (finalEmail ? '' : '（待补录）'));
-        // 4. 没填邮箱且此前未入职过 → 发飞书卡片给徐行补录
+        // 4. 没填邮箱且此前未入职过 → 发飞书卡片给对应站点品控补录
         if (!email && !alreadyOnboarded) {
-            sendFillEmailCardToXuhang(name);
+            sendFillEmailCardToSiteQc(name, site);
         }
     }
-    async function sendFillEmailCardToXuhang(name) {
+    async function sendFillEmailCardToSiteQc(name, site) {
+        var qc = getSiteQcForEmail(site);
         try {
-            var card = buildFeishuCard('email_fill', { name: name, fillUrl: DEPLOYED_URL + '?fillEmail=' + encodeURIComponent(name) });
-            await sendFeishuCard(XUHANG_EMAIL, card);
-            logAdminAction('飞书推送', '发送补录邮箱卡片', name + ' → 徐行');
+            var card = buildFeishuCard('email_fill', { name: name, site: site, fillUrl: DEPLOYED_URL + '?fillEmail=' + encodeURIComponent(name) });
+            await sendFeishuCard(qc.email, card);
+            logAdminAction('飞书推送', '发送补录邮箱卡片', name + ' → ' + qc.name + (qc.fallback ? '（站点品控无邮箱，回退徐行）' : '（' + (site || '未知站点') + '品控）'));
         } catch(e) {
-            logAdminAction('飞书推送', '补录卡片发送失败', name + '：' + e.message);
+            logAdminAction('飞书推送', '补录卡片发送失败', name + ' → ' + qc.name + '：' + e.message);
         }
     }
 
@@ -4055,6 +4066,7 @@
 <table class="ym-table"><thead><tr><th>后台模块</th><th>作用</th></tr></thead><tbody>
 <tr><td>导出备份 / 导入恢复</td><td>导出学员、案例等数据为 JSON；导入会覆盖当前数据，先备份再操作。</td></tr>
 <tr><td>人员变动</td><td>记录入职/离职日期；离职后不计活跃，入职前不参与排名。标记离职会联动删除邮箱和人员管理站点（入职记录、培训档案、考试记录保留）；重新添加入职会清掉离职标记。</td></tr>
+<tr><td>添加学员</td><td>未填邮箱时发飞书卡片给对应站点品控补录；站点品控无邮箱时回退徐行；卡片带姓名和站点。</td></tr>
 <tr><td>邮箱管理</td><td>人员与站点以飞书通讯录为准；每周一/四/日 10:00 自动同步四个复核组 + 部直属（质量运营组不写，许伟明例外）；已标记离职的人不再同步；保存时先写飞书表，再写云端/本地。</td></tr>
 <tr><td>人员管理</td><td>只读，跟随邮箱管理自动变化。</td></tr>
 <tr><td>站点配置</td><td>维护站点名称、图标、颜色、品控负责人；所有模块动态读取。</td></tr>
@@ -4155,8 +4167,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
-<div class="ym-note">最后核对：2026-12-07 · 适用版本：20261207.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
+<div class="ym-note">最后核对：2026-12-08 · 适用版本：20261208.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4190,7 +4202,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261207.1 · 最后核对 2026-12-07</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261208.1 · 最后核对 2026-12-08</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4235,6 +4247,8 @@ location.reload();</pre>
     // ==================== 优学堂变动树（2026-12-06）====================
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
+      {date:'2026-12-08', type:'更新', module:'新人培养', title:'添加学员未填邮箱改发站点品控补录', detail:'按站点发对应品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱回退徐行；不取组长。', version:'20261208.1', status:'local'},
+
       {date:'2026-12-07', type:'新增', module:'自动推送', title:'周一自动推送新增站点品控提醒', detail:'本轮考试/培训/学习推送完成后，按站点给品控发提醒卡：单类型发对应卡，多类型发合并卡；含名单、24小时有效期、培训/学习链接；只发站点品控，考生本人卡片不变。', version:'20261207.1', status:'local'},
 
       // ==================== 2026-12 ====================
@@ -17236,7 +17250,7 @@ URL.revokeObjectURL(url);
     const YXG_MODULES = [
         { icon: '🎓', name: '新人培养', pages: [
             { name: '仪表盘', desc: '新人 SOP 7 阶段培训进度、完成率、学员分布、各阶段在培人数及最新动态的综合概览。', features: ['7 阶段培训进度、完成率、站点分布一屏看', '点学员卡片查看培训档案', '阶段人数和最新动态实时更新'], guest: '只读', admin: '只读', detail: '游客和管理员都只能查看，不改数据。' },
-            { name: '新人进度', desc: '按站点查看 SOP 7 阶段培训详情，集中展示学员信息、阶段考核、培训档案与纳期状态。', features: ['7 阶段进度、纳期状态与掉队预警', '阶段三 11 项考核、考试、记录上传、阶段评估', '正式判责 4 周人效/失误与出勤'], guest: '只读', admin: '编辑', detail: '游客看名单和档案；管理员可录入、改阶段、补考放行、归档、退回。' }
+            { name: '新人进度', desc: '按站点查看 SOP 7 阶段培训详情，集中展示学员信息、阶段考核、培训档案与纳期状态。', features: ['7 阶段进度、纳期状态与掉队预警', '阶段三 11 项考核、考试、记录上传、阶段评估', '正式判责 4 周人效/失误与出勤'], guest: '只读', admin: '编辑', detail: '游客看名单和档案；管理员可录入、改阶段、补考放行、归档、退回；添加学员未填邮箱会发卡片给对应站点品控补录。' }
         ]},
         { icon: '🗺️', name: '学习地图', pages: [
             { name: '学习地图', desc: '全品类理论学习资料与全员学习进度；按失误短板生成个人学习计划，支持推送。', features: ['9 个学习分区、课程分类聚合', '全员学习进度看板', '按失误生成个人学习计划并推送'], guest: '只读', admin: '编辑', detail: '游客可浏览并点「从飞书同步数据」；管理员除同步外没有额外编辑入口。' }
@@ -27336,7 +27350,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         } catch(e) {}
     }
 
-    // ===== 邮箱补录页（飞书卡片按钮 ?fillEmail=姓名 跳转进来，徐行补录邮箱用） =====
+    // ===== 邮箱补录页（飞书卡片按钮 ?fillEmail=姓名 跳转进来，站点品控补录邮箱用） =====
     function renderEmailFillPage(name) {
         var sb = document.querySelector('.sidebar');
         if (sb) sb.style.display = 'none';
@@ -27668,7 +27682,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         if (type === 'email_fill') {
             return { config: { wide_screen_mode: true }, header: { title: { tag: 'plain_text', content: '🆕 新增人员 · 请补录邮箱' }, template: 'green' },
                 elements: [
-                    { tag: 'div', text: { tag: 'lark_md', content: '**新增人员：' + (data.name || '') + '**\n该学员已加入新人进度，请点击下方按钮补充其飞书邮箱。' } },
+                    { tag: 'div', text: { tag: 'lark_md', content: '**新增人员：' + (data.name || '') + '**\n**站点：** ' + (data.site || '—') + '\n该学员已加入新人进度，请点击下方按钮补充其飞书邮箱。' } },
                     { tag: 'action', actions: [
                         { tag: 'button', text: { tag: 'plain_text', content: '📝 填写邮箱' }, type: 'primary', url: data.fillUrl || '' }
                     ] }
@@ -31500,7 +31514,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
             var initTrainReview = initParams.get('trainreview');
             var initTab = initParams.get('tab');
             if (initFillEmail) {
-                // 邮箱补录页（飞书卡片跳转，徐行补录新增人员邮箱）
+                // 邮箱补录页（飞书卡片跳转，站点品控补录新增人员邮箱）
                 renderEmailFillPage(decodeURIComponent(initFillEmail));
             }
             else if (initTrain) { _tdStartFromUrl(initTrain, initParams.get('t') || ''); }
