@@ -5125,11 +5125,18 @@ location.reload();</pre>
             _panzeSiteMapCache = m;
             return m;
         }
-        function panzeSiteOf(name, siteMap) { return siteMap[name] || '未归属'; }
+        var PANZE_ZZ_PRE_SITE = { '王梦阳': '青岛', '张凯凯': '青岛', '张开宇': '青岛', '张振珀': '深圳' };
+        function panzeSiteOf(name, siteMap, date) {
+            // 站点按人名归属；查不到的人留在「未归属」（1/1–6/9 数据源虽然是成都-only，但不代表没登记的人就是成都）
+            var s = siteMap[name] || '未归属';
+            // 郑州 12/1 起才有数据；之前这 4 个人按调动前站点算
+            if (s === '郑州' && date && date < '2026-12-01') return PANZE_ZZ_PRE_SITE[name] || '未归属';
+            return s;
+        }
 
         function panzeSiteList(days, siteMap) {
             var seen = {};
-            days.forEach(function(d) { for (var n in d.people) seen[panzeSiteOf(n, siteMap)] = 1; });
+            days.forEach(function(d) { for (var n in d.people) seen[panzeSiteOf(n, siteMap, d.date)] = 1; });
             var order = ['成都', '青岛', '深圳', '郑州'];
             return Object.keys(seen).sort(function(a, b) {
                 var ia = order.indexOf(a), ib = order.indexOf(b);
@@ -5145,7 +5152,7 @@ location.reload();</pre>
             days.forEach(function(d) {
                 var people = {}, total = 0;
                 for (var n in d.people) {
-                    if (panzeSiteOf(n, siteMap) === site) { people[n] = d.people[n]; total += d.people[n]; }
+                    if (panzeSiteOf(n, siteMap, d.date) === site) { people[n] = d.people[n]; total += d.people[n]; }
                 }
                 if (total > 0) out.push({ date: d.date, total: total, people: people });
             });
@@ -5199,7 +5206,7 @@ location.reload();</pre>
             var years = panzeGroupDays(days);
             var yKeys = Object.keys(years).sort().reverse();
             if (!yKeys.length) return '<div style="text-align:center;color:#94a3b8;padding:24px;">该站点暂无判责量数据</div>';
-            var html = '<div style="font-size:0.75rem;color:#94a3b8;padding:2px 4px 8px;">数据范围：1/1–6/9 仅成都；6/10 起全站点；6/10–6/20 无品类明细。' + (window._panzeIndexUpdatedAt ? '索引更新于 ' + new Date(window._panzeIndexUpdatedAt).toLocaleString('zh-CN') : '') + '</div>';
+            var html = '<div style="font-size:0.75rem;color:#94a3b8;padding:2px 4px 8px;">数据范围：1/1–6/9 仅成都；6/10 起全站点。站点按人员管理当前归属；郑州 12/1 起，之前按调动前站点。' + (window._panzeIndexUpdatedAt ? '索引更新于 ' + new Date(window._panzeIndexUpdatedAt).toLocaleString('zh-CN') : '') + '</div>';
             yKeys.forEach(function(y) {
                 var Y = years[y];
                 html += '<details class="panze-year" ontoggle="window.panzeGroupToggle(this,\'y\',\'' + y + '\')"' + (window._panzeOpenYears[y] ? ' open' : '') + '>'
@@ -5219,14 +5226,38 @@ location.reload();</pre>
         }
 
         function panzeSearchHtml(days, q, siteMap) {
-            var matches = days.filter(function(d) {
-                if (d.date.indexOf(q) >= 0) return true;
-                for (var n in d.people) if (n.indexOf(q) >= 0) return true;
-                return false;
+            var ql = q.toLowerCase();
+            // 人名汇总：全站点合计，不分站点 —— 调站的人（如王梦阳 青岛→郑州）只显示周期内总量
+            var personAgg = {};
+            days.forEach(function(d) {
+                for (var n in d.people) {
+                    if (n.toLowerCase().indexOf(ql) >= 0) {
+                        if (!personAgg[n]) personAgg[n] = { name: n, total: 0, days: 0, first: d.date, last: d.date, sites: {} };
+                        var p = personAgg[n];
+                        p.total += d.people[n]; p.days++;
+                        if (d.date < p.first) p.first = d.date;
+                        if (d.date > p.last) p.last = d.date;
+                        p.sites[panzeSiteOf(n, siteMap, d.date)] = 1;
+                    }
+                }
             });
-            if (!matches.length) return '<div style="text-align:center;color:#94a3b8;padding:24px;">无匹配记录</div>';
-            var html = '<div style="font-size:0.75rem;color:#64748b;padding:2px 4px 8px;">搜索「' + escapeHtml(q) + '」：' + matches.length + ' 天' + (matches.length > 60 ? '（显示前 60 天）' : '') + '</div>';
-            matches.slice(0, 60).forEach(function(d) { html += panzeDayRowHtml(d); });
+            var dateMatches = days.filter(function(d) { return d.date.indexOf(q) >= 0; });
+            var names = Object.keys(personAgg).sort(function(a, b) { return personAgg[b].total - personAgg[a].total; });
+            if (!names.length && !dateMatches.length) return '<div style="text-align:center;color:#94a3b8;padding:24px;">无匹配记录</div>';
+            var html = '';
+            if (names.length) {
+                html += '<div style="font-size:0.75rem;color:#64748b;padding:2px 4px 6px;">人名汇总（全站点合计，不分站点；周期 ' + days[0].date + ' ~ ' + days[days.length - 1].date + '）：' + names.length + ' 人</div>';
+                html += '<table style="width:100%;border-collapse:collapse;font-size:0.8rem;"><thead><tr style="background:#f8fafc;color:#475569;"><th style="padding:6px 8px;text-align:center;">姓名</th><th style="padding:6px 8px;text-align:center;">判责量</th><th style="padding:6px 8px;text-align:center;">有数据天数</th><th style="padding:6px 8px;text-align:center;">日期范围</th></tr></thead><tbody>';
+                names.forEach(function(n) {
+                    var p = personAgg[n];
+                    html += '<tr style="border-bottom:1px solid #eef2f6;"><td style="padding:6px 8px;text-align:center;font-weight:600;">' + escapeHtml(n) + '</td><td style="padding:6px 8px;text-align:center;font-weight:700;color:#1f3a6b;">' + _panzeFmt(p.total) + '</td><td style="padding:6px 8px;text-align:center;">' + p.days + '</td><td style="padding:6px 8px;text-align:center;color:#64748b;">' + p.first + ' ~ ' + p.last + '</td></tr>';
+                });
+                html += '</tbody></table>';
+            }
+            if (dateMatches.length) {
+                html += '<div style="font-size:0.75rem;color:#64748b;padding:10px 4px 6px;">日期匹配：' + dateMatches.length + ' 天' + (dateMatches.length > 60 ? '（显示前 60 天）' : '') + '</div>';
+                dateMatches.slice(0, 60).forEach(function(d) { html += panzeDayRowHtml(d); });
+            }
             return html;
         }
 
@@ -5243,7 +5274,7 @@ location.reload();</pre>
             panzeRenderSiteChips(days, siteMap);
             var filtered = panzeFilterDays(days, window._panzeSiteFilter, siteMap);
             var q = ((document.getElementById('panzeSearch') || {}).value || '').trim();
-            host.innerHTML = q ? panzeSearchHtml(filtered, q, siteMap) : panzeTreeHtml(filtered, siteMap);
+            host.innerHTML = q ? panzeSearchHtml(days, q, siteMap) : panzeTreeHtml(filtered, siteMap);
             // 重新渲染已展开的日期明细（站点筛选/搜索重绘后）
             Object.keys(window._panzeOpenDates).forEach(function(dt) { if (window._panzeOpenDates[dt]) panzeEnsureDay(dt); });
         }
@@ -5288,7 +5319,7 @@ location.reload();</pre>
             var rows = [];
             var total = 0;
             for (var n in map) {
-                var s = panzeSiteOf(n, siteMap);
+                var s = panzeSiteOf(n, siteMap, date);
                 if (site && s !== site) continue;
                 var e = map[n], cnt = 0, cats = null;
                 if (e && typeof e === 'object') {
@@ -6593,7 +6624,7 @@ location.reload();</pre>
     // ===== 人员管理（姓名→站点，站点归属的最终权威口径，一切以这里为准）=====
     const ADMIN_PERSON_SITE_KEY = 'adminPersonSiteMap';
     // 默认名单（首次初始化用，与看板 _SITE_MAP 全名单一致）
-    const DEFAULT_PERSON_SITE_MAP = { '袁彬城':'深圳','许嘉林':'深圳','林嘉士':'深圳','王跃强':'深圳','孙俊':'深圳','姜玉林':'深圳','邹文文':'深圳','刘华城':'深圳','彭士观':'深圳','宁泰联':'深圳','吕建效':'深圳','张兢':'深圳','贺涛':'深圳','黄俊德':'深圳','李晓阳':'深圳','赵元坤':'深圳','盘训起':'深圳','冯开宁':'深圳','刘文能':'深圳','丁怀强':'深圳','林欣彬':'深圳','许泽雄':'深圳','曾清源':'深圳','吴松豪':'深圳','王燕文':'深圳','庄振航':'深圳','陈跃军':'深圳','王帅':'深圳','李念甘':'深圳','林家文':'深圳','廖天水':'深圳','廖国辉':'深圳','孙伟':'青岛','苏超跃':'青岛','王清婷':'青岛','徐贤炜':'青岛','王洋':'青岛','郑凯雄':'青岛','陶永嵩':'青岛','王为':'青岛','刘荫民':'青岛','代金鹏':'青岛','辛明泉':'青岛','王兴清':'青岛','姜超':'青岛','张明':'青岛','魏才玉':'青岛','张凯凯':'青岛','刘昊东':'青岛','李选国':'青岛','王梦阳':'青岛','王瑞宇':'青岛','陈文彬':'青岛','许江':'青岛','贺文锐':'青岛','臧天昊':'青岛','王璐':'青岛','李仁义':'青岛','徐行':'成都','何显健':'成都','陈毅军':'成都','胡志鹏':'成都','樊景舜':'成都','向阳':'成都','周金山':'成都','马浩':'成都','雍彬彬':'成都','伏鑫':'成都','肖健平':'成都','罗宁':'成都','吴辉':'成都','任青俊':'成都','杜攀':'成都','麦钧淇':'成都','杨宏':'成都','赵晨鸿':'成都','李忠林':'成都','延依飞':'成都','张俊':'成都','刘超':'成都','李晓洋':'成都','张浩文':'成都','唐洲':'成都' };
+    const DEFAULT_PERSON_SITE_MAP = { '袁彬城':'深圳','许嘉林':'深圳','林嘉士':'深圳','王跃强':'深圳','孙俊':'深圳','姜玉林':'深圳','邹文文':'深圳','刘华城':'深圳','彭士观':'深圳','宁泰联':'深圳','吕建效':'深圳','张兢':'深圳','贺涛':'深圳','黄俊德':'深圳','李晓阳':'深圳','赵元坤':'深圳','盘训起':'深圳','冯开宁':'深圳','刘文能':'深圳','丁怀强':'深圳','林欣彬':'深圳','许泽雄':'深圳','曾清源':'深圳','吴松豪':'深圳','王燕文':'深圳','庄振航':'深圳','陈跃军':'深圳','王帅':'深圳','李念甘':'深圳','林家文':'深圳','廖天水':'深圳','廖国辉':'深圳','孙伟':'青岛','苏超跃':'青岛','王清婷':'青岛','徐贤炜':'青岛','王洋':'青岛','郑凯雄':'青岛','陶永嵩':'青岛','王为':'青岛','刘荫民':'青岛','代金鹏':'青岛','辛明泉':'青岛','王兴清':'青岛','姜超':'青岛','张明':'青岛','魏才玉':'青岛','张凯凯':'青岛','刘昊东':'青岛','李选国':'青岛','王梦阳':'青岛','王瑞宇':'青岛','陈文彬':'青岛','许江':'青岛','贺文锐':'青岛','臧天昊':'青岛','王璐':'青岛','李仁义':'青岛','徐行':'成都','何显健':'成都','陈毅军':'成都','胡志鹏':'成都','樊景舜':'成都','向阳':'成都','周金山':'成都','马浩':'成都','雍彬彬':'成都','伏鑫':'成都','肖健平':'成都','罗宁':'成都','吴辉':'成都','任青俊':'成都','杜攀':'成都','麦钧淇':'成都','杨宏':'成都','赵晨鸿':'成都','李忠林':'成都','延依飞':'成都','张俊':'成都','刘超':'成都','李晓洋':'成都','张浩文':'成都','唐洲':'成都','刘锐':'成都' };
     var _adminPersonSiteCloudLoading = false;
     var _adminPersonSiteMapCache = null;
     function getAdminPersonSiteMap() {
