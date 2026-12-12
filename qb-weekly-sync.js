@@ -31,7 +31,7 @@ const APP_SECRET = process.env.FEISHU_APP_SECRET || (function () {
   try { return require('fs').readFileSync('C:/Users/xuhan/yxt/feishu-secret.txt', 'utf8').trim(); } catch (e) { return ''; }
 })();
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://zfxwnixlvdxawoylhgxj.supabase.co').replace(/\/$/, '').replace(/\s/g, '');
-const SUPABASE_KEY = (process.env.SUPABASE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpmeHduaXhsdmR4YXdveWxoZ3hqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMDEyNzIsImV4cCI6MjA5Nzc3NzI3Mn0.aPfO4Ry_LzoOColCVx64JQPF-BWga-_J2fX9hg-E4G8').replace(/\s/g, '');
+const SUPABASE_KEY = (process.env.SUPABASE_KEY || 'sb_publishable_lCmJ1FGtWbFpqJMCV8IvdQ_DJVRha-I').replace(/\s/g, '');
 const DRY_RUN = process.env.DRY_RUN === 'true' || process.env.DRY_RUN === '1';
 const FORCE = process.env.FORCE === 'true' || process.env.FORCE === '1';
 

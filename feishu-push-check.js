@@ -15,7 +15,7 @@ const FEISHU_APP_SECRET = (function () {
     catch (e) { throw new Error('读不到本地密钥文件 C:\\Users\\xuhan\\yxt\\feishu-secret.txt：' + e.message); }
 })();
 const SUPABASE_URL = 'https://zfxwnixlvdxawoylhgxj.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpmeHduaXhsdmR4YXdveWxoZ3hqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMDEyNzIsImV4cCI6MjA5Nzc3NzI3Mn0.aPfO4Ry_LzoOColCVx64JQPF-BWga-_J2fX9hg-E4G8';
+const SUPABASE_KEY = 'sb_publishable_lCmJ1FGtWbFpqJMCV8IvdQ_DJVRha-I';
 const REPO = 'jimu-111/youxuetang';
 const WORKFLOW_NAME = '周一自动推送';
 const RUN_URL = 'https://github.com/jimu-111/youxuetang/actions/workflows/auto-push.yml';

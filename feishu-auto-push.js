@@ -21,7 +21,7 @@ if (!FEISHU_APP_SECRET) {
     console.log('   · 本机手工跑     → 确认 C:\\Users\\xuhan\\yxt\\feishu-secret.txt 存在且非空');
 }
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://zfxwnixlvdxawoylhgxj.supabase.co').replace(/\/$/, '').replace(/\s/g, '');
-const SUPABASE_KEY = (process.env.SUPABASE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpmeHduaXhsdmR4YXdveWxoZ3hqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMDEyNzIsImV4cCI6MjA5Nzc3NzI3Mn0.aPfO4Ry_LzoOColCVx64JQPF-BWga-_J2fX9hg-E4G8').replace(/\s/g, '');
+const SUPABASE_KEY = (process.env.SUPABASE_KEY || 'sb_publishable_lCmJ1FGtWbFpqJMCV8IvdQ_DJVRha-I').replace(/\s/g, '');
 const SITE_URL = 'https://jimu-111.github.io/youxuetang/';
 const { loadEmailConfig } = require('./email-calibrate');
 const KV_PAGES = 'https://yxt-feishu.pages.dev';
