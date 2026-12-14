@@ -1,0 +1,23 @@
+name: 图片预转存补量（临时每天跑）
+
+on:
+  schedule:
+    - cron: '0 2 * * *'   # 北京时间每天 10:00
+  workflow_dispatch:
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 安装 sharp（压缩到 900px JPEG 80%）
+        run: npm install sharp --no-save
+      - name: 补量
+        run: node precache-backfill.js
+        env:
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          PRECACHE_MAX: '600'
