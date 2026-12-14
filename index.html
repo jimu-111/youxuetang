@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261214.3">
+    <meta name="yxt-ver" content="20261214.4">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -3369,6 +3369,49 @@
     }
 
     // 点击阶段名称：查看该阶段完整的考核项目表（只读）
+    // 旧 5 阶段档案：只读阶段详情（档案馆/成长看板点模块用）
+    function showLegacyStageDetailModal(student, stageId, ro){
+        if(!student) return;
+        var st = LEGACY_STAGES_DETAIL[stageId];
+        if(!st) return;
+        var sp = student.stageProgress || {};
+        var score = st.getScore(student);
+        var passed = !!st.checkCompletion(student);
+        var rows = [];
+        function row(label, ok, extra){
+            rows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #eef2f6;">'+escapeHtml(label)+'</td>'+
+                '<td style="padding:6px 10px;text-align:center;border-bottom:1px solid #eef2f6;">'+(ok?'✅ 已完成':'⏳ 未完成')+'</td>'+
+                '<td style="padding:6px 10px;text-align:center;border-bottom:1px solid #eef2f6;color:#64748b;">'+escapeHtml(extra||'')+'</td></tr>');
+        }
+        if(stageId===0){
+            row('学习地图理论', sp.theoryPassed, (sp.theoryPercent||0)+'%');
+            row('线上课程', sp.onlinePassed, (sp.onlineScore||0)+' 分');
+            row('实操', sp.practicalPassed, (sp.practicalScore||0)+' 分');
+        } else if(stageId===1){
+            row('曼哈顿系统', sp.manhattan);
+            row('雅典娜系统', sp.athena);
+            row('岗位责任', sp.responsibility);
+            row('判责逻辑', sp.judgment);
+        } else if(stageId===2){
+            row('实操全检考试', sp.fullCheckPassed, '通过率 '+(sp.fullCheckRate||0)+'% · 次数 '+(sp.fullCheckAttempts||0));
+        } else if(stageId===3){
+            row('模拟判责', sp.mockPassed, '通过率 '+(sp.mockRate||0)+'% · 次数 '+(sp.mockAttempts||0));
+        } else if(stageId===4){
+            row('正式判责毕业', sp.graduatedFormal===true, '第 '+(sp.formalWeek||1)+' 周');
+        }
+        var html = '<div class="modal-overlay" id="legacyStageModal" onclick="if(event.target===this)this.remove()">'+
+            '<div class="modal-container" style="max-width:560px;"><div class="modal-header"><span>'+escapeHtml(st.name)+'（旧 5 阶段档案）</span>'+
+            '<button class="modal-close-btn" onclick="document.getElementById(\'legacyStageModal\').remove()">✕</button></div>'+
+            '<div class="modal-body"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">'+
+            '<span>阶段得分：<strong>'+score+' 分</strong></span><span>状态：<strong style="color:'+(passed?'#27ae60':'#f39c12')+';">'+(passed?'已通过':'未通过')+'</strong></span></div>'+
+            '<table style="width:100%;border-collapse:collapse;font-size:0.82rem;"><thead><tr style="background:#f8fafc;">'+
+            '<th style="padding:6px 10px;text-align:left;">考核项</th><th style="padding:6px 10px;text-align:center;">状态</th><th style="padding:6px 10px;text-align:center;">明细</th>'+
+            '</tr></thead><tbody>'+rows.join('')+'</tbody></table>'+
+            '<div style="margin-top:10px;font-size:0.7rem;color:#94a3b8;">历史档案只读，不套用新的 7 阶段考核项。</div></div></div></div>';
+        var old = document.getElementById('legacyStageModal'); if(old) old.remove();
+        document.body.insertAdjacentHTML('beforeend', html);
+    }
+
     function showStageOverviewModal(stageId){
         const stage=STAGES_DETAIL[stageId];
         if(!stage) return;
@@ -3529,7 +3572,16 @@
             unlockItems.forEach(item=>{
                 const newItem = item.cloneNode(true);
                 item.parentNode.replaceChild(newItem, item);
-                if(newItem.getAttribute('data-legacy')==='1') return;   // 旧 5 阶段档案只展示，不套新 7 阶段弹窗
+                if(newItem.getAttribute('data-legacy')==='1'){
+                    // 旧 5 阶段档案：点模块显示旧版阶段详情（只读），不套新 7 阶段弹窗
+                    newItem.addEventListener('click',(e)=>{
+                        e.stopPropagation();
+                        const idx = parseInt(newItem.getAttribute('data-stageidx'));
+                        const s = students.find(st=>st.id===studentId);
+                        if(s) showLegacyStageDetailModal(s, idx, true);
+                    });
+                    return;
+                }
                 newItem.addEventListener('click',(e)=>{
                     e.stopPropagation();
                     const stageIdx = parseInt(newItem.getAttribute('data-stageidx'));
@@ -3561,17 +3613,21 @@
         
         if(stu){
             const select = document.getElementById('panoramaSelect');
-            const allStudents = filtered.filter(s=>!s.graduatedToArchive);
-            select.innerHTML = allStudents.map(s=>`<option value="${s.id}" ${s.id===stu.id?'selected':''}>${s.name}</option>`).join('');
+            const legacy = stu.stageVersion === 5;
+            const stageList = legacy ? LEGACY_STAGES_DETAIL : STAGES_DETAIL;
+            const allStudents = filtered.filter(s=>!s.graduatedToArchive || s.id===stu.id);
+            select.innerHTML = allStudents.map(s=>`<option value="${s.id}" ${s.id===stu.id?'selected':''}>${s.name}${s.graduatedToArchive?'（已归档）':''}</option>`).join('');
             select.onchange = e=>{currentPanoramaStudentId=parseInt(e.target.value); renderFrontend();};
-            const totalScore=stu.getTotalScore(), used=stu.getUsedDays(), prog=stu.getOverallProgress().toFixed(0);
+            const totalScore=legacy ? getLegacyTotalScore(stu) : stu.getTotalScore();
+            const used=stu.getUsedDays();
+            const prog=(legacy ? getLegacyProgress(stu) : stu.getOverallProgress()).toFixed(0);
             let stagesHtmlDetail = '<div class="stage-unlock-grid">';
-            STAGES_DETAIL.forEach((st,i)=>{
-                const completed=STAGES_DETAIL[i].checkCompletion(stu);
-                const isUnlock=(i===0)?true:STAGES_DETAIL[i-1].checkCompletion(stu);
-                const stageScore=STAGES_DETAIL[i].getScore(stu);
+            stageList.forEach((st,i)=>{
+                const completed=st.checkCompletion(stu);
+                const isUnlock=(i===0)?true:stageList[i-1].checkCompletion(stu);
+                const stageScore=st.getScore(stu);
                 const stageName = st.name.split('、')[1]||st.name;
-                stagesHtmlDetail+=`<div class="unlock-item ${!isUnlock?'locked':''}" data-stageidx="${i}" style="${completed?'border-left:4px solid #2e7d32;':''}">
+                stagesHtmlDetail+=`<div class="unlock-item ${!isUnlock?'locked':''}" data-stageidx="${i}" data-legacy="${legacy?1:0}" style="${completed?'border-left:4px solid #2e7d32;':''}">
                     <div>${stageName}</div>
                     <div style="font-size:0.7rem;">${isUnlock?(completed?'✅已完成':'⏳进行中'):'🔒未解锁'}</div>
                     <div style="font-size:0.65rem;">得分:${stageScore}</div>
@@ -3591,7 +3647,9 @@
                     e.stopPropagation();
                     const idx = parseInt(block.dataset.stageidx);
                     const s = students.find(st=>st.id===currentPanoramaStudentId);
-                    if(s) showStageDetailModal(s, idx, !isAdminMode());
+                    if(!s) return;
+                    if(block.getAttribute('data-legacy')==='1' || s.stageVersion===5) showLegacyStageDetailModal(s, idx, true);
+                    else showStageDetailModal(s, idx, !isAdminMode());
                 });
             });
         }
@@ -4183,8 +4241,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
-<div class="ym-note">最后核对：2026-12-14 · 适用版本：20261214.3。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li><b>2026-12-14（档案/启动）：</b>档案馆旧学员保持 5 阶段，点模块可看只读详情，成长看板旧学员用 5 阶段；首页启动瘦身：questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index 改按需，去掉题库自愈、判责量、学习地图、失误看板的启动预拉；考试做题页改一题一页（进度/已答计数 + 上一题/下一题，最后一题提交）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
+<div class="ym-note">最后核对：2026-12-14 · 适用版本：20261214.4。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4218,7 +4276,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261214.3 · 最后核对 2026-12-14</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261214.4 · 最后核对 2026-12-14</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4264,6 +4322,9 @@ location.reload();</pre>
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
       {date:'2026-12-14', type:'修复', module:'数据分析', title:'自定义日期不显示 C. 抽检数据汇总', detail:'自定义日期确认后漏了清除 samplingCardCache + refreshSamplingFromFeishu，抽检卡片不刷新；已补上与周/月/年一致的处理。', version:'20261214.3', status:'local'},
+      {date:'2026-12-14', type:'更新', module:'考试系统', title:'做题页改一题一页', detail:'一题一页 + 进度/已答计数 + 上一题/下一题，最后一题变提交；判分、补考、计时、试题反馈不变。', version:'20261214.4', status:'local'},
+      {date:'2026-12-14', type:'修复', module:'新人档案馆', title:'旧学员点模块无反应 + 看板显示 7 阶段', detail:'旧 5 阶段档案点模块补只读阶段详情弹窗；成长看板对 stageVersion=5 改用 LEGACY_STAGES_DETAIL（5 模块/旧评分），下拉包含已归档本人。', version:'20261214.4', status:'local'},
+      {date:'2026-12-14', type:'优化', module:'首页加载', title:'启动瘦身：大 key 按需 + 去掉首页预拉', detail:'启动整表拉取排除 questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index；题库自愈、判责量、学习地图、失误看板改到进模块时拉；启动 payload 约 4.48MB 降至 3.2MB 以内。', version:'20261214.4', status:'local'},
       {date:'2026-12-14', type:'修复', module:'新人培养', title:'日期边界修正（已学习/剩余天数/默认日期）', detail:'getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString，避免中国时区 0–8 点写成昨天或已学习少算一天；邮件取数兜底日期同改。', version:'20261214.3', status:'local'},
       {date:'2026-12-14', type:'修复', module:'数据分析', title:'自定义日期多期对比漏掉首日', detail:'new Date(YYYY-MM-DD) 在中国时区是当天 08:00，periodRanges 未归零导致每个周期第一天被排除；已把区间归零到 00:00、结束到 23:59:59；12/7–12/13 深圳恢复 45。', version:'20261214.2', status:'local'},
       {date:'2026-12-14', type:'修复', module:'数据分析', title:'从飞书获取数据改为实时拉三张失误表', detail:'选周期/站点后重新拉初审/抽检/QA 三张表，不再用看板本地快照；站点严格按表里的站点列；12/7–12/13 深圳=45。', version:'20261214.1', status:'local'},
@@ -17660,7 +17721,7 @@ URL.revokeObjectURL(url);
     const YXG_MODULES = [
         { icon: '🎓', name: '新人培养', pages: [
             { name: '仪表盘', desc: '新人 SOP 7 阶段培训进度、完成率、学员分布、各阶段在培人数及最新动态的综合概览。', features: ['7 阶段培训进度、完成率、站点分布一屏看', '点学员卡片查看培训档案', '阶段人数和最新动态实时更新'], guest: '只读', admin: '只读', detail: '游客和管理员都只能查看，不改数据。' },
-            { name: '新人进度', desc: '按站点查看 SOP 7 阶段培训详情，集中展示学员信息、阶段考核、培训档案与纳期状态。', features: ['7 阶段进度、纳期状态与掉队预警', '阶段三 11 项考核、考试、记录上传、阶段评估', '正式判责 4 周人效/失误与出勤'], guest: '只读', admin: '编辑', detail: '游客看名单和档案；管理员可录入、改阶段、补考放行、归档、退回；添加学员未填邮箱会发卡片给对应站点品控补录。' }
+            { name: '新人进度', desc: '按站点查看 SOP 7 阶段培训详情，集中展示学员信息、阶段考核、培训档案与纳期状态；档案馆旧学员保持 5 阶段。', features: ['7 阶段进度、纳期状态与掉队预警', '阶段三 11 项考核、考试、记录上传、阶段评估', '正式判责 4 周人效/失误与出勤', '档案馆旧学员 5 阶段只读详情，成长看板同样按 5 阶段'], guest: '只读', admin: '编辑', detail: '游客看名单和档案；管理员可录入、改阶段、补考放行、归档、退回；已归档的老学员保持 5 阶段展示，点模块看只读详情，成长看板对旧学员用 5 阶段；添加学员未填邮箱会发卡片给对应站点品控补录。' }
         ]},
         { icon: '🗺️', name: '学习地图', pages: [
             { name: '学习地图', desc: '全品类理论学习资料与全员学习进度；按失误短板生成个人学习计划，支持推送。', features: ['9 个学习分区、课程分类聚合', '全员学习进度看板', '按失误生成个人学习计划并推送'], guest: '只读', admin: '编辑', detail: '游客可浏览并点「从飞书同步数据」；管理员除同步外没有额外编辑入口。' }
@@ -17675,7 +17736,7 @@ URL.revokeObjectURL(url);
         ]},
         { icon: '📝', name: '考试题库', pages: [
             { name: '题库', desc: '常规题库与培训案例题库双库隔离，支持分类搜索、日常刷题和管理员同步。', features: ['常规题库 + 培训案例题库', '分类刷题 / 随机刷题（30/50/80 题）', '错题本只存本机'], guest: '只读 + 刷题', admin: '编辑 / 同步 / 恢复', detail: '游客可看可搜可刷题；错题记录只存本机、按飞书账号分开；管理员可同步、下载、写回、恢复。' },
-            { name: '考试系统', desc: '记录考试、学习、培训的推送下发，追踪完成状态与结果，形成闭环校验。', features: ['创建考试、选择套题', '推送、完成、补考', '24 小时有效期与结果回收'], guest: '隐藏', admin: '读写', detail: '游客侧边栏不可进入；管理员拥有全部功能。' }
+            { name: '考试系统', desc: '记录考试、学习、培训的推送下发，追踪完成状态与结果，形成闭环校验；做题页一题一页。', features: ['创建考试、选择套题', '推送、完成、补考', '一题一页、上一题/下一题、最后一题提交', '24 小时有效期与结果回收'], guest: '隐藏', admin: '读写', detail: '游客侧边栏不可进入；管理员拥有全部功能。做题页一题一页，带进度和已答计数，最后一题变提交；判分、补考、计时、试题反馈保持不变。' }
         ]},
         { icon: '💬', name: '反馈中心', pages: [
             { name: '反馈中心', desc: '收集日常使用中的问题与建议，管理员处理修复后回传结果与状态确认。', features: ['提交问题/建议', '管理员处理并回传', '反馈状态跟踪'], guest: '读写', admin: '读写', detail: '游客可提交、查看自己的反馈；管理员可处理和回传。' }
@@ -29596,7 +29657,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         exam.timeLimit = exam.timeLimit || 30;
         saveExamHistory(history);
         currentExamAnswers._questions = questions;
-        let questionsHtml = questions.map((q, idx) => {
+        function renderQuestionHtml(q, idx) {
             let answerArea = '';
             // 选项渲染：兼容字符串数组与对象数组（源题 {key,text,images}）；选项图挂选项右侧
             var renderOpt = function(opt, oi) {
@@ -29632,7 +29693,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
                 <div style="font-size:0.7rem;color:#94a3b8;">${q.productCategory?'🏷️ '+escapeHtml(q.productCategory)+' | ':''}类型：${q.type==='choice'?'选择题':(q.type==='multi'?'多选题':(q.type==='judge'?'判断题':'问答题'))} | 分类：${escapeHtml(q.category||'未分类')} | 难度：${escapeHtml(q.difficulty||'中等')}</div>
                 ${answerArea}
             </div>`;
-        }).join('');
+        }
 
         const timeLimit = exam.timeLimit || 30;
         var examArea = document.getElementById('examActiveArea');
@@ -29659,10 +29720,16 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
                     <span id="examTimer" style="font-size:1.3rem;font-weight:700;color:#c0392b;">${timeLimit}:00</span>
                     <div style="flex:1;height:6px;background:#eef2f6;border-radius:3px;"><div id="examTimerBar" style="width:100%;height:100%;background:#27ae60;border-radius:3px;transition:width 1s linear;"></div></div>
                 </div>
-                <div style="max-height:55vh;overflow-y:auto;">${questionsHtml}</div>
-                <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;">
-                    <button class="generate-btn" id="submitExamBtn">📤 提交答卷</button>
-                    <button class="small-outline" id="cancelExamBtn">取消</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;color:#64748b;margin:10px 0 6px;">
+                    <span id="examProgressText">第 1 / ${questions.length} 题</span>
+                    <span id="examAnsweredText">已答 0 / ${questions.length}</span>
+                </div>
+                <div style="height:6px;background:#eef2f6;border-radius:3px;overflow:hidden;margin-bottom:12px;"><div id="examProgressBar" style="height:100%;width:0;background:linear-gradient(90deg,#2a5298,#4a7bd0);border-radius:3px;transition:width .2s;"></div></div>
+                <div id="examQuestionBox"></div>
+                <div style="display:flex;gap:12px;justify-content:center;margin-top:16px;position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #eef2f6;z-index:2;">
+                    <button class="small-outline" id="examPrevBtn">← 上一题</button>
+                    <button class="generate-btn" id="examNextBtn">下一题 →</button>
+                    <button class="small-outline" id="examCancelBtn">取消</button>
                 </div>
             </div>
         `;
@@ -29702,59 +29769,78 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         updateTimerDisplay();
         _examTimerHandle = setInterval(updateTimerDisplay, 1000);
 
-        setTimeout(() => {
-            document.querySelectorAll('.exam-option').forEach(opt => {
-                opt.onclick = function() {
-                    const qidx = parseInt(this.dataset.qidx);
-                    const oidx = parseInt(this.dataset.oidx);
+        let examQIdx = 0;
+        function renderExamQuestion() {
+            const q = questions[examQIdx];
+            var box = document.getElementById('examQuestionBox');
+            if (!q || !box) return;
+            box.innerHTML = renderQuestionHtml(q, examQIdx);
+            const total = questions.length;
+            function answeredCount() {
+                return Object.keys(currentExamAnswers).filter(function(k) {
+                    return k !== '_questions' && currentExamAnswers[k] !== undefined && currentExamAnswers[k] !== null && currentExamAnswers[k] !== '' && !(Array.isArray(currentExamAnswers[k]) && currentExamAnswers[k].length === 0);
+                }).length;
+            }
+            var pt = document.getElementById('examProgressText'); if (pt) pt.textContent = '第 ' + (examQIdx + 1) + ' / ' + total + ' 题';
+            var at = document.getElementById('examAnsweredText'); if (at) at.textContent = '已答 ' + answeredCount() + ' / ' + total;
+            var pb = document.getElementById('examProgressBar'); if (pb) pb.style.width = ((examQIdx + 1) / total * 100) + '%';
+            const saved = currentExamAnswers[examQIdx];
+            box.querySelectorAll('.exam-option').forEach(function(el) {
+                const oi = parseInt(el.dataset.oidx);
+                if (el.classList.contains('exam-option-multi')) {
+                    if (Array.isArray(saved) && saved.indexOf(oi) >= 0) el.classList.add('selected');
+                } else if (saved === oi) {
+                    el.classList.add('selected');
+                }
+                el.onclick = function() {
                     if (this.classList.contains('exam-option-multi')) {
-                        // 多选题：点击切换选中，可多选
                         this.classList.toggle('selected');
-                        let arr = currentExamAnswers[qidx];
+                        let arr = currentExamAnswers[examQIdx];
                         if (!Array.isArray(arr)) arr = [];
-                        if (this.classList.contains('selected')) {
-                            if (arr.indexOf(oidx) < 0) arr.push(oidx);
-                        } else {
-                            arr = arr.filter(x => x !== oidx);
-                        }
-                        currentExamAnswers[qidx] = arr;
+                        if (this.classList.contains('selected')) { if (arr.indexOf(oi) < 0) arr.push(oi); }
+                        else arr = arr.filter(function(x) { return x !== oi; });
+                        currentExamAnswers[examQIdx] = arr;
                     } else {
-                        // 单选/判断：互斥选择
-                        document.querySelectorAll('.exam-option[data-qidx="' + qidx + '"]').forEach(o => o.classList.remove('selected'));
+                        box.querySelectorAll('.exam-option[data-qidx="' + examQIdx + '"]').forEach(function(o) { o.classList.remove('selected'); });
                         this.classList.add('selected');
-                        currentExamAnswers[qidx] = oidx;
+                        currentExamAnswers[examQIdx] = oi;
                     }
+                    var at2 = document.getElementById('examAnsweredText'); if (at2) at2.textContent = '已答 ' + answeredCount() + ' / ' + total;
                 };
             });
-            document.querySelectorAll('.exam-answer-text').forEach(textarea => {
-                textarea.oninput = function() { currentExamAnswers[parseInt(this.dataset.qidx)] = this.value; };
-            });
-            document.getElementById('submitExamBtn').onclick = async () => {
-                const questions = currentExamAnswers._questions || [];
+            const ta = box.querySelector('.exam-answer-text');
+            if (ta) { if (typeof saved === 'string') ta.value = saved; ta.oninput = function() { currentExamAnswers[examQIdx] = this.value; }; }
+            const prev = document.getElementById('examPrevBtn'), next = document.getElementById('examNextBtn');
+            if (prev) { prev.disabled = examQIdx === 0; prev.style.opacity = examQIdx === 0 ? '0.4' : '1'; prev.style.cursor = examQIdx === 0 ? 'default' : 'pointer'; }
+            if (next) {
+                if (examQIdx === total - 1) { next.textContent = '📤 提交答卷'; next.style.background = '#27ae60'; }
+                else { next.textContent = '下一题 →'; next.style.background = '#1f3a6b'; }
+            }
+            setTimeout(function() { if (window._autoLoadPhotos) window._autoLoadPhotos(); }, 80);
+        }
+
+        setTimeout(() => {
+            document.getElementById('examPrevBtn').onclick = function() { if (examQIdx > 0) { examQIdx--; renderExamQuestion(); } };
+            document.getElementById('examNextBtn').onclick = async function() {
+                if (examQIdx < questions.length - 1) { examQIdx++; renderExamQuestion(); return; }
                 const totalQ = questions.length;
                 const answered = Object.keys(currentExamAnswers).filter(k => k !== '_questions' && currentExamAnswers[k] !== undefined && currentExamAnswers[k] !== null && currentExamAnswers[k] !== '' && !(Array.isArray(currentExamAnswers[k]) && currentExamAnswers[k].length === 0)).length;
                 const unanswered = totalQ - answered;
                 var msg = '';
-                if (unanswered > 0) {
-                    msg = '⚠️ 还有 ' + unanswered + ' 道题未作答（共 ' + totalQ + ' 题）\n\n';
-                }
+                if (unanswered > 0) msg = '⚠️ 还有 ' + unanswered + ' 道题未作答（共 ' + totalQ + ' 题）\n\n';
                 msg += '确认提交答卷吗？提交后将无法修改。';
-                try {
-                    var ok = await showConfirm(msg, unanswered > 0 ? '⚠️' : '📝');
-                    if (!ok) return;
-                } catch(e) {
-                    if (!confirm(msg)) return;
-                }
+                try { var ok = await showConfirm(msg, unanswered > 0 ? '⚠️' : '📝'); if (!ok) return; } catch(e) { if (!confirm(msg)) return; }
                 submitExam();
             };
-            document.getElementById('cancelExamBtn').onclick = async () => {
+            document.getElementById('examCancelBtn').onclick = async () => {
                 var ok = await showConfirm('确定取消考试吗？已作答内容将丢失。', '⚠️');
                 if (ok) {
                     document.getElementById('examActiveArea').style.display = 'none';
-                    _examTimerReset();   // 2026-09-13：取消必须停表，否则到点仍会调 submitExam()
+                    _examTimerReset();
                     currentExamId = null; currentExamAnswers = { _questions: [] };
                 }
             };
+            renderExamQuestion();
             document.getElementById('examActiveArea').scrollIntoView({ behavior: 'smooth' });
         }, 100);
     }
@@ -31187,7 +31273,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
             // 2026-09-30 流量修复：errorDashboardCache（1.08MB）也一并排除。
             //   它已改成只存本机、不上云（见 saveErrorDashboardCache），云端那份是死数据；
             //   不排它的话，每台设备每次开页面仍会把它拉下来盖掉本机的新缓存，白烧 1MB。
-            _pullUrl += '&key=not.in.(generatedReports,errorDashboardCache)' + _SKIP_BIG_KV;
+            _pullUrl += '&key=not.in.(generatedReports,errorDashboardCache,questionBankData,panzeSyncCacheV1,manualCases,feishu_panze_index)' + _SKIP_BIG_KV;
         }
         if (!force && _lastSyncAt) _pullUrl += '&updated_at=gt.' + encodeURIComponent(_lastSyncAt);
         var _maxCloudUpdated = null;
@@ -31257,7 +31343,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
                 if (typeof currentNav !== 'undefined' && currentNav) { try { renderSubContent(currentNav); } catch(e) {} }
             }
         });
-        setTimeout(function() { try { _qbSelfHeal(); } catch(e) {} }, 500);
+        // 2026-12-14 启动瘦身：题库不再在登录后预拉（进题库/开考时 _qbSelfHeal 按需拉）
     }
 
     function _syncRemoveItem(key) {
@@ -31946,7 +32032,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         })();
         // 题库自愈（2026-09-07 流量优化）：管理员启动才自愈；游客点入题库页时触发（renderQuestionBank 入口），不再全员启动拉题库
         // 管理员或考试直链：提前自愈题库（补考替换错题时用得上）
-        if (isAdminMode() || initParams.get('exam')) setTimeout(function() { try { _qbSelfHeal(); } catch(e) {} }, 800);
+        if (initParams.get('exam')) setTimeout(function() { try { _qbSelfHeal(); } catch(e) {} }, 800);
         // 后台静默同步云端数据，有变化再刷新（2026-09-07 流量优化：按模式过滤）
         // 游客启动=白名单增量；考试直链=只拉考试 key；管理员启动=全表增量（原行为）
         var _bootExam = initParams.get('exam');
@@ -31960,37 +32046,13 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
                 try { renderSubContent(currentNav); } catch(e) {}
             }
         });
-        // 打开页面后台预加载（2026-09-07 流量优化：仅管理员启动预取判责量/自动推送/学习地图/失误看板；
-        // 游客点入对应页面时按需拉取，不再每次打开都全量下载）
+        // 打开页面后台预加载（2026-09-07 流量优化；2026-12-14 启动瘦身：
+        // 判责量/学习地图/失误看板不再在首页预拉，进对应页面时按需拉）
         setTimeout(function(){
             if (!isAdminMode()) return;
-            // 2026-12-06：停掉启动迁移。它在云端同步完成前跑，本机为空时会生成 1 条记录整份覆盖云端
-            // （培训推送记录因此丢过一次）；旧数据迁移不再自动执行。
+            // 2026-12-06：停掉启动迁移（旧数据迁移不再自动执行）
             // migrateOldPushRecords();
             initAutoPush();
-            // 自动加载每日判责量数据（无需进管理后台，增量：只拉比缓存最新日期新的，2026-09-03 流量优化）
-            // 2026-09-13 联动修复：这里原本自己解析云端行、直接覆写 window._panzeAllData，
-            //   且从不落缓存 —— 它拉到的云端日期之后会被「以缓存为底」的 fetchPanzeLocal 丢掉。
-            //   现改为调管理后台作用域暴露的统一入口（合并进缓存+内存，不渲染）。
-            //   不渲染是对的：本块跑在管理后台渲染之前，卡片/表格元素还不存在；
-            //   渲染交给进入后台时的 refreshPanzeStatus（它读的正是刚被更新的缓存）。
-            var _panzeCacheInit = null;
-            try { _panzeCacheInit = JSON.parse(localStorage.getItem('panzeSyncCacheV1') || 'null'); } catch(e) {}
-            var _panzeUrlInit = SUPABASE_URL + '/rest/v1/app_data?key=like.feishu_panze_2026*&select=key,value&order=key.desc';
-            if (_panzeCacheInit && _panzeCacheInit.data && _panzeCacheInit.data.length > 0) _panzeUrlInit += '&key=gt.feishu_panze_' + _panzeCacheInit.data[0].date;
-            fetch(_panzeUrlInit, {
-                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
-            }).then(function(r){return r.json();}).then(function(rows){
-                // 云端返回错误对象（402 配额耗尽等）→ 走本地兜底
-                if (!Array.isArray(rows)) { window._panzeFetchLocal && window._panzeFetchLocal(); return; }
-                if (typeof window._panzeMergeRowsIntoCache === 'function') window._panzeMergeRowsIntoCache(rows);
-            }).catch(function(){ window._panzeFetchLocal && window._panzeFetchLocal(); });
-            getFeishuToken().then(function(){
-                fetchLearningMapData(false).then(function(){ buildLMCache(); });
-                // 独立考试/报告/学习地图页不预加载看板，避免授权页覆盖页面
-                var inStandalone = /[?&](exam|report|fillEmail)=/.test(window.location.search) || /learnPlan=/.test(window.location.hash);
-                if (!inStandalone) refreshErrorDashboardData(true, true);
-            });
         }, 300);
 
         // 页面可见性变化时自动刷新失误看板（切回页面时检测数据是否过期）
