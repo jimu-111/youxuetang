@@ -39,6 +39,7 @@
  *   node case-sync.js --alert-only "消息"    # 只发飞书告警卡片
  */
 const { loadEmailConfig } = require('./email-calibrate');
+const { precacheImages } = require('./precache-media');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
@@ -779,6 +780,13 @@ function buildCardMessage(merged, dup, missing, firstRun, training) {
   return lines.join('\n');
 }
 
+// 收集培训案例里的图片 token（问题照片/方向照片/方向示例照片）
+function collectCaseImageTokens(cases) {
+  const set = new Set();
+  (cases || []).forEach(c => ['issuePhotos', 'dirPhotos', 'dirExamplePhotos'].forEach(f => (c[f] || []).forEach(p => { if (p && p.t) set.add(p.t); })));
+  return [...set];
+}
+
 async function main() {
   console.log('=== 培训案例自动同步 ' + new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + ' ===');
   if (DRY_RUN) console.log('🔍 DRY_RUN：只读演练，不会写任何东西');
@@ -830,6 +838,25 @@ async function main() {
     throw new Error('写完回读校验不一致（云端那份和本次结果对不上），请检查');
   }
   console.log('✅ 回读校验通过');
+
+  // 图片预转存（2026-12-14）：案例图片同步时就转 KV，培训推送/考试抽到哪条都有现成图。
+  if (!DRY_RUN) {
+    try {
+      const imgTokens = collectCaseImageTokens(merged.cases);
+      if (imgTokens.length) {
+        const ir = await precacheImages(imgTokens, {
+          label: '培训案例图片',
+          max: Number(process.env.PRECACHE_MAX) || 400,
+          tenantToken: await getTenantToken(),
+          pages: PAGES,
+          secret: SECRET
+        });
+        console.log('  🖼️ 培训案例图片：新增 ' + ir.ok + '，已有 ' + ir.existed + '，失败 ' + ir.fail + (ir.remaining ? '，还剩 ' + ir.remaining + ' 张下次' : ''));
+      }
+    } catch (e) {
+      console.log('⚠️ 培训案例图片预转存失败（案例已同步，不影响）：' + e.message);
+    }
+  }
 
   // 2026-11-15：给「还没有审核题」的新案例生成培训题草稿，卡片里带审核链接
   let training = null;

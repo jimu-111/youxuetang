@@ -11985,25 +11985,49 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
     }
     
     // 从飞书获取数据做分析（复用看板同一份飞书表格）
+    // 2026-12-14：数据分析直接从飞书三张失误表现拉最新数据，不再用看板本地快照。
+    // 严格按表里的「站点」列，不用人员当前站点兜底；从第 2 行开始读（跳过表头）。
+    async function _analysisFetchFreshRows(statusEl) {
+        var token = getErrorDashboardToken();
+        if (!token) token = await feishuRefreshToken();
+        if (!token) token = await getCloudToken();
+        if (!token) token = await getFeishuToken();
+        if (!token) throw new Error('未授权，请先在失误分析看板完成飞书授权');
+        if (statusEl) statusEl.textContent = '⏳ 正在从飞书拉取最新数据…';
+        var results = await Promise.all(FEISHU_CONFIG.sheets.map(function(sh) {
+            return fetchFeishuSheet(sh.id, token).then(function(rows) { return { sh: sh, rows: rows || [] }; });
+        }));
+        var out = [];
+        results.forEach(function(res) {
+            var sh = res.sh, rows = res.rows;
+            for (var r = 1; r < rows.length; r++) {
+                var row = rows[r];
+                if (!row || row.length === 0) continue;
+                var dateObj = parseFeishuDate(row[sh.colDate]);
+                if (!dateObj) continue;
+                var category = String(row[sh.colCategory] || '').trim();
+                var reviewer = String(row[sh.colReviewer] || '').trim().replace(/解答失误$/, '').replace(/解答$/, '').trim();
+                var note = String(row[sh.colNote] || '').trim();
+                if (!category && !note) continue;
+                var site = String(row[sh.colSite] || '').trim();   // 严格飞书：不拿人员当前站点兜底
+                var qcCode = String(row[sh.colQcCode] || '').trim();
+                var product = sh.colProduct >= 0 ? String(row[sh.colProduct] || '').trim() : '';
+                out.push({ '日期': formatDate(dateObj), '来源': sh.source, '站点': site, '质检码': qcCode, '初审': reviewer, '失误类别': category, '失误明细': note, '品类': product });
+            }
+        });
+        out.sort(function(a, b) { return a['日期'] < b['日期'] ? 1 : -1; });
+        return out;
+    }
+
     async function fetchAnalysisFromFeishu() {
         var area = document.getElementById('feishuFetchArea');
         if (area) { area.style.opacity = '0.5'; area.querySelector('p').textContent = '⏳ 正在从飞书获取...'; }
         try {
-            var token = getErrorDashboardToken();
-            if (!token) token = await feishuRefreshToken();
-            if (!token) token = await getCloudToken();
-            if (!token) token = await getFeishuToken();
-            if (!token) { alert('❌ 未授权，请先在失误分析看板中完成飞书授权'); if(area){area.style.opacity='1';area.querySelector('p').textContent='使用看板同一份飞书表格';} return; }
-            // 如果看板数据为空，先刷新
-            if (errorDashboardData.length === 0) { await refreshErrorDashboardData(true, false); }
-            if (errorDashboardData.length === 0) { alert('❌ 飞书数据为空，请检查授权或表格'); if(area){area.style.opacity='1';area.querySelector('p').textContent='使用看板同一份飞书表格';} return; }
-            // 转换为分析模块能用的格式
-            var rows = errorDashboardData.map(function(e) {
-                return { '日期': e.dateStr, '来源': e.source, '站点': e.site, '质检码': e.qcCode, '初审': e.reviewer, '失误类别': e.category, '失误明细': e.note, '品类': e.product||'' };
-            });
+            var rows = await _analysisFetchFreshRows(document.getElementById('uploadStatus'));
+            if (!rows.length) { alert('❌ 飞书数据为空，请检查授权或表格'); if(area){area.style.opacity='1';area.querySelector('p').textContent='直接读取飞书三张失误表';} return; }
             var headers = ['日期','来源','站点','质检码','初审','失误类别','失误明细','品类'];
             var mapping = { source: '来源', category: '失误类别', reviewer: '初审', detail: '失误明细', qcCode: '质检码', site: '站点', date: '日期' };
-            currentParseResult = { rows: rows, headers: headers, mapping: mapping, missingFields: [], sheetName: '飞书表格', totalRows: rows.length };
+            currentParseResult = { rows: rows, headers: headers, mapping: mapping, missingFields: [], sheetName: '飞书表格', totalRows: rows.length, _fromFeishu: true, _fetchedAt: Date.now() };
             window._analysisAllRows = rows;
             window._analysisDateCol = 0;
             window._analysisReviewerCol = 4;
@@ -12017,12 +12041,12 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
             // 隐藏上传区和飞书区，直接显示分析
             document.getElementById('uploadAndSheetRow').style.display = 'none';
             document.getElementById('analysisTypePanel').style.display = 'block';
-            document.getElementById('uploadStatus').textContent = '☁️ 数据来源：飞书表格（' + errorDashboardData.length + ' 条记录）';
+            document.getElementById('uploadStatus').textContent = '☁️ 数据来源：飞书表格 · 刚拉取的最新数据（' + rows.length + ' 条记录）';
             document.querySelectorAll('.analysis-type-btn[data-type]').forEach(function(btn){ btn.classList.toggle('active', btn.dataset.type === 'week'); });
             errorCurrentPeriod = 'week';
             var now3=new Date();var dw3=now3.getDay();dw3=dw3===0?7:dw3;var thisMon=new Date(now3);thisMon.setDate(now3.getDate()-dw3+1);thisMon.setHours(0,0,0,0);var thisSun=new Date(thisMon);thisSun.setDate(thisMon.getDate()+6);thisSun.setHours(23,59,59,999);var wr={start:thisMon.getFullYear()+'-'+String(thisMon.getMonth()+1).padStart(2,'0')+'-'+String(thisMon.getDate()).padStart(2,'0'),end:thisSun.getFullYear()+'-'+String(thisSun.getMonth()+1).padStart(2,'0')+'-'+String(thisSun.getDate()).padStart(2,'0'),startDate:thisMon,endDate:thisSun,startDateNum:thisMon.getFullYear()*10000+(thisMon.getMonth()+1)*100+thisMon.getDate(),endDateNum:thisSun.getFullYear()*10000+(thisSun.getMonth()+1)*100+thisSun.getDate(),periodName:getWeekLabel(thisMon)};await window.doAnalysis('week',wr);(isAdminMode()?localStorage:_realLS).removeItem('samplingCardCache');refreshSamplingFromFeishu();
-            if (area) { area.style.opacity = '1'; area.querySelector('p').textContent = '☁️ 从飞书获取数据（' + errorDashboardData.length + ' 条）'; }
-        } catch(e) { alert('❌ 获取失败：' + e.message); if(area){area.style.opacity='1';area.querySelector('p').textContent='使用看板同一份飞书表格';} }
+            if (area) { area.style.opacity = '1'; area.querySelector('p').textContent = '☁️ 从飞书获取数据（' + rows.length + ' 条）'; }
+        } catch(e) { alert('❌ 获取失败：' + e.message); if(area){area.style.opacity='1';area.querySelector('p').textContent='直接读取飞书三张失误表';} }
     }
     async function parseFileSheets(file) {
         return new Promise((resolve, reject) => {
@@ -12053,7 +12077,7 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
             <div id="uploadAndSheetRow" style="display:flex; gap:16px; align-items:stretch; flex-wrap:wrap; margin-bottom:16px;">
                 <!-- 2026-11-14 按要求「上传Excel/CSV文件」只对管理员可见：游客看不到这块，只能走飞书获取 -->
                 <div class="upload-area admin-only" id="dataUploadArea" style="flex:1; min-width:200px;"><span>📎 上传Excel/CSV文件</span><p style="font-size:0.7rem; margin-top:8px; color:#94a3b8;">支持 .xlsx, .xls, .csv 格式</p><input type="file" id="dataFileInput" accept=".xlsx,.xls,.csv" style="display:none"></div>
-                <div class="upload-area" id="feishuFetchArea" style="flex:1; min-width:200px;cursor:pointer;" onclick="fetchAnalysisFromFeishu()"><span>☁️ 从飞书获取数据</span><p style="font-size:0.7rem; margin-top:8px; color:#94a3b8;">使用看板同一份飞书表格</p></div>
+                <div class="upload-area" id="feishuFetchArea" style="flex:1; min-width:200px;cursor:pointer;" onclick="fetchAnalysisFromFeishu()"><span>☁️ 从飞书获取数据</span><p style="font-size:0.7rem; margin-top:8px; color:#94a3b8;">直接读取飞书三张失误表（最新）</p></div>
                 <div id="sheetSelectorPanel" style="display:none; flex:1; min-width:280px; background:#f8fafc; border-radius:20px; padding:16px 20px; align-items:center; gap:12px;">
                     <label style="font-weight:600; color:#1f3a6b; white-space:nowrap;">📄 选择工作表：</label>
                     <select id="sheetSelect" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.85rem; background:white; min-width:120px; flex:1;"></select>
@@ -12185,6 +12209,25 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
         let _analysisVersion = 0;
         async function doAnalysis(type, customRange) {
             if (!currentParseResult) return;
+            // 严格飞书：确认周期/站点前重新拉最新数据；5 秒内刚拉过则复用，避免按钮后立即分析重复请求
+            if (currentParseResult._fromFeishu) {
+                var _freshAge = Date.now() - (currentParseResult._fetchedAt || 0);
+                if (_freshAge > 5000) {
+                    try {
+                        var _freshRows = await _analysisFetchFreshRows(document.getElementById('uploadStatus'));
+                        if (_freshRows.length) {
+                            currentParseResult.rows = _freshRows;
+                            currentParseResult.totalRows = _freshRows.length;
+                            currentParseResult._fetchedAt = Date.now();
+                            window._analysisAllRows = _freshRows;
+                        }
+                    } catch (e) {
+                        console.warn('[数据分析] 飞书最新拉取失败，沿用上次数据：' + e.message);
+                        var _st = document.getElementById('uploadStatus');
+                        if (_st) _st.innerHTML = '<span style="color:#e67e22;">⚠️ 飞书最新拉取失败，以下为上次数据：' + escapeHtml(e.message) + '</span>';
+                    }
+                }
+            }
             let myVersion = ++_analysisVersion;
             // 显示进度条
             const _progress = function(pct, label) {
@@ -13336,6 +13379,9 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
     function _qbCanWarmup() { return _qbLocalOK === true; }
     setTimeout(_qbProbeLocal, 1500);
 
+    // 2026-12-14：Supabase kv-proxy 快线路（批量取图/取视频）；未部署/失败自动回落 Pages
+    var KV_PROXY_URL = 'https://zfxwnixlvdxawoylhgxj.supabase.co/functions/v1/kv-proxy';
+    var _kvProxyDownUntil = 0;
     function _qbImgKey(token) { return 'qbimg_' + token; }
     function _qbImgPut(token, dataUrl) {
         var key = _qbImgKey(token);
@@ -13370,14 +13416,12 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
         }).catch(function() {});
     }
     // 从 Pages KV 读共享压缩图（手机无本地库时优先走这里，命中后本地化，不触发 15MB 原图下载）
-    function _qbImgGetFromKV(token) {
+    // 从 Pages KV 单张读取（兜底线路）
+    function _qbImgGetFromKVPages(token) {
         var key = _qbImgKey(token);
         if (window._imageCache && window._imageCache[key]) return Promise.resolve(window._imageCache[key]);
-        if (_qbKVInflight[token]) return _qbKVInflight[token];
-        if (!FEISHU_PAGES_PROXY_URL || !_qbShouldUseKV()) return Promise.resolve(null);
-        // 查空记忆：600 秒内不重复查同一 token（KV 没有就是没有，别反复碰运气烧读限额）
-        if (_qbKVMiss[token] && Date.now() - _qbKVMiss[token] < 600000) return Promise.resolve(null);
-        var p = fetch(FEISHU_PAGES_PROXY_URL + '/data?key=' + key, {
+        if (!FEISHU_PAGES_PROXY_URL) return Promise.resolve(null);
+        return fetch(FEISHU_PAGES_PROXY_URL + '/data?key=' + key, {
             headers: { 'x-yxt-secret': 'yxt-feishu-2026' }
         }).then(function(r) { return r.json(); }).then(function(j) {
             if (!j || !j.value) { _qbKVMiss[token] = Date.now(); return null; }
@@ -13388,9 +13432,47 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
             _qbKVMiss[token] = Date.now();
             return null;
         }).catch(function() { return null; });
+    }
+    // 批量取图：60ms 内请求的 token 合成一批，走 Supabase kv-proxy；失败回落 Pages 单张
+    var _qbKVBatchQueue = [], _qbKVBatchTimer = null;
+    function _qbImgGetFromKV(token) {
+        var key = _qbImgKey(token);
+        if (window._imageCache && window._imageCache[key]) return Promise.resolve(window._imageCache[key]);
+        if (_qbKVInflight[token]) return _qbKVInflight[token];
+        if (!_qbShouldUseKV()) return Promise.resolve(null);
+        if (_qbKVMiss[token] && Date.now() - _qbKVMiss[token] < 600000) return Promise.resolve(null);
+        var p = new Promise(function(resolve) {
+            _qbKVBatchQueue.push({ token: token, resolve: resolve });
+            if (!_qbKVBatchTimer) _qbKVBatchTimer = setTimeout(_qbKVBatchFlush, 60);
+        });
         _qbKVInflight[token] = p;
         p.then(function() { delete _qbKVInflight[token]; });
         return p;
+    }
+    function _qbKVBatchFlush() {
+        _qbKVBatchTimer = null;
+        var batch = _qbKVBatchQueue.splice(0, 30);
+        if (!batch.length) return;
+        if (Date.now() < _kvProxyDownUntil) {
+            batch.forEach(function(b) { _qbImgGetFromKVPages(b.token).then(b.resolve); });
+        } else {
+            var keys = batch.map(function(b) { return _qbImgKey(b.token); });
+            fetchWithTimeout(KV_PROXY_URL + '?keys=' + encodeURIComponent(keys.join(',')), {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            }, 12000).then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function(map) {
+                batch.forEach(function(b) {
+                    var j = map && map[_qbImgKey(b.token)];
+                    var v = null;
+                    if (j && j.value) { try { var o = JSON.parse(j.value); if (o && o.v && o.v.indexOf('data:image') === 0) v = o.v; } catch(e) {} }
+                    if (v) { window._imageCache[_qbImgKey(b.token)] = v; b.resolve(v); }
+                    else { _qbKVMiss[b.token] = Date.now(); _qbImgGetFromKVPages(b.token).then(b.resolve); }
+                });
+            }).catch(function() {
+                _kvProxyDownUntil = Date.now() + 300000;
+                batch.forEach(function(b) { _qbImgGetFromKVPages(b.token).then(b.resolve); });
+            });
+        }
+        if (_qbKVBatchQueue.length) _qbKVBatchTimer = setTimeout(_qbKVBatchFlush, 20);
     }
     function _qbImgGetAsync(token) {
         var key = _qbImgKey(token);
@@ -13513,22 +13595,40 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
         return new Blob(parts, { type: mime || 'video/mp4' });
     }
     function _qbVideoFetchKV(token) {
-        if (!FEISHU_PAGES_PROXY_URL) return Promise.reject(new Error('未配置 Pages 代理'));
-        var ctl = null, timer = null;
-        var opts = { headers: { 'x-yxt-secret': 'yxt-feishu-2026' } };
-        try { ctl = new AbortController(); } catch (e) { ctl = null; }
-        if (ctl) {
-            opts.signal = ctl.signal;
-            timer = setTimeout(function() { try { ctl.abort(); } catch (e) {} }, 180000);
+        var vkey = _qbVideoKey(token);
+        function pagesFetch() {
+            if (!FEISHU_PAGES_PROXY_URL) return Promise.reject(new Error('未配置 Pages 代理'));
+            var ctl = null, timer = null;
+            var opts = { headers: { 'x-yxt-secret': 'yxt-feishu-2026' } };
+            try { ctl = new AbortController(); } catch (e) { ctl = null; }
+            if (ctl) {
+                opts.signal = ctl.signal;
+                timer = setTimeout(function() { try { ctl.abort(); } catch (e) {} }, 180000);
+            }
+            return fetch(FEISHU_PAGES_PROXY_URL + '/data?key=' + encodeURIComponent(vkey), opts)
+                .then(function(r) { if (timer) clearTimeout(timer); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
         }
-        return fetch(FEISHU_PAGES_PROXY_URL + '/data?key=' + encodeURIComponent(_qbVideoKey(token)), opts)
-            .then(function(r) { if (timer) clearTimeout(timer); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-            .then(function(j) {
-                if (!j || !j.value) throw new Error('云端还没有这个视频（可能本周同步尚未转存）');
-                var o = JSON.parse(j.value);
-                if (!o || typeof o.v !== 'string' || !o.v) throw new Error('视频数据为空');
-                return _qbVideoB64ToBlob(o.v, 'video/mp4');
+        var first;
+        if (Date.now() >= _kvProxyDownUntil) {
+            // 视频优先走 Supabase kv-proxy（大文件吞吐比 Pages 快）；失败回落 Pages
+            first = fetchWithTimeout(KV_PROXY_URL + '?key=' + encodeURIComponent(vkey), {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            }, 120000).then(function(r) {
+                if (!r.ok) throw new Error('proxy HTTP ' + r.status);
+                return r.json();
+            }).catch(function() {
+                _kvProxyDownUntil = Date.now() + 300000;
+                return pagesFetch();
             });
+        } else {
+            first = pagesFetch();
+        }
+        return first.then(function(j) {
+            if (!j || !j.value) throw new Error('云端还没有这个视频（可能本周同步尚未转存）');
+            var o = JSON.parse(j.value);
+            if (!o || typeof o.v !== 'string' || !o.v) throw new Error('视频数据为空');
+            return _qbVideoB64ToBlob(o.v, 'video/mp4');
+        });
     }
     // IndexedDB 读写（复用图片库 yxt_images 的 imgs 表；启动预加载已跳过 qbvideo_ 前缀）
     function _qbVideoGetCached(token) {

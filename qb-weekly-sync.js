@@ -15,6 +15,7 @@
  * 与 qb-import-categories.js 同套：user token 自持循环（KV /token 取，401 用 refresh_token 换新写回）
  */
 const { loadEmailConfig } = require('./email-calibrate');
+const { precacheImages } = require('./precache-media');
 const https = require('https');
 const fs = require('fs');
 
@@ -534,6 +535,16 @@ async function sendVideoReminder(result) {
   await sendCard('🎬 题库视频待处理', lines.join('\n'), 'orange');
 }
 
+// 收集题库里所有图片 token（题目图/解析图/选项图），交给 precache-media 预转存
+function collectImageTokens(questions) {
+  const set = new Set();
+  (questions || []).forEach(q => {
+    [q.images, q.analysisImages, q.optionImages].forEach(arr => (arr || []).forEach(t => { if (typeof t === 'string') set.add(t); }));
+    (q.options || []).forEach(o => (o.images || []).forEach(t => { if (typeof t === 'string') set.add(t); }));
+  });
+  return [...set];
+}
+
 async function main() {
   console.log('========== 题库周一同步 ' + new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + (DRY_RUN ? ' [DRY_RUN 只读不写]' : '') + ' ==========');
   try { await getToken(); console.log('✅ 用户 token 就绪（兜底身份）'); }
@@ -693,6 +704,25 @@ async function main() {
     await sendVideoReminder(videoResult);
   } catch (e) {
     console.log('⚠️ 视频处理异常（题库已同步，不影响）：' + e.message);
+  }
+
+  // 8.5 图片预转存（2026-12-14）：题库图片在同步时就转 KV，出题无论抽到哪题都有现成图。
+  if (!DRY_RUN) {
+    try {
+      const imgTokens = collectImageTokens(result.questions);
+      if (imgTokens.length) {
+        const ir = await precacheImages(imgTokens, {
+          label: '题库图片',
+          max: Number(process.env.PRECACHE_MAX) || 400,
+          tenantToken: await getTenantToken(),
+          pages: PAGES,
+          secret: SECRET
+        });
+        console.log('  🖼️ 题库图片：新增 ' + ir.ok + '，已有 ' + ir.existed + '，失败 ' + ir.fail + (ir.remaining ? '，还剩 ' + ir.remaining + ' 张下次' : ''));
+      }
+    } catch (e) {
+      console.log('⚠️ 题库图片预转存失败（题库已同步，不影响）：' + e.message);
+    }
   }
 
   // 9. 培训案例题库（2026-11-15）：独立 sheet「培训案例生成」→ 独立云端 key。
