@@ -131,7 +131,10 @@ async function main() {
 
         // 写入 Supabase：优先从文件名提取日期，否则用今天
         const fileDateMatch = filePath.match(/(\d{4}-\d{2}-\d{2})判责完成数据/);
-        const targetDate = fileDateMatch ? fileDateMatch[1] : new Date().toISOString().slice(0, 10);
+        const targetDate = fileDateMatch ? fileDateMatch[1] : (() => {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        })();
         const panZeData = JSON.stringify({
             date: targetDate,
             map: panZeMap,
