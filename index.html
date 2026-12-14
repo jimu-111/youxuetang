@@ -3377,37 +3377,72 @@
         var sp = student.stageProgress || {};
         var score = st.getScore(student);
         var passed = !!st.checkCompletion(student);
-        var rows = [];
-        function row(label, ok, extra){
-            rows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #eef2f6;">'+escapeHtml(label)+'</td>'+
-                '<td style="padding:6px 10px;text-align:center;border-bottom:1px solid #eef2f6;">'+(ok?'✅ 已完成':'⏳ 未完成')+'</td>'+
-                '<td style="padding:6px 10px;text-align:center;border-bottom:1px solid #eef2f6;color:#64748b;">'+escapeHtml(extra||'')+'</td></tr>');
+        function badge(ok){
+            return '<span style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:0.7rem;font-weight:700;background:' + (ok?'#e8f7ee':'#fff7e5') + ';color:' + (ok?'#1e7e34':'#b45309') + ';">' + (ok?'✅ 已完成':'⏳ 未完成') + '</span>';
         }
-        if(stageId===0){
-            row('学习地图理论', sp.theoryPassed, (sp.theoryPercent||0)+'%');
-            row('线上课程', sp.onlinePassed, (sp.onlineScore||0)+' 分');
-            row('实操', sp.practicalPassed, (sp.practicalScore||0)+' 分');
-        } else if(stageId===1){
-            row('曼哈顿系统', sp.manhattan);
-            row('雅典娜系统', sp.athena);
-            row('岗位责任', sp.responsibility);
-            row('判责逻辑', sp.judgment);
-        } else if(stageId===2){
-            row('实操全检考试', sp.fullCheckPassed, '通过率 '+(sp.fullCheckRate||0)+'% · 次数 '+(sp.fullCheckAttempts||0));
-        } else if(stageId===3){
-            row('模拟判责', sp.mockPassed, '通过率 '+(sp.mockRate||0)+'% · 次数 '+(sp.mockAttempts||0));
-        } else if(stageId===4){
-            row('正式判责毕业', sp.graduatedFormal===true, '第 '+(sp.formalWeek||1)+' 周');
+        function table(headers, bodyHtml){
+            return '<table class="stage-detail-table"><thead><tr>' + headers.map(function(h){ return '<th>'+h+'</th>'; }).join('') + '</tr></thead><tbody>' + bodyHtml + '</tbody></table>';
+        }
+        var body = '';
+        if(stageId === 0){
+            body = table(['考核项','标准','成绩','是否通过'],
+                '<tr><td>学习地图理论</td><td>≥60%</td><td>'+(sp.theoryPercent||0)+'%</td><td>'+badge(!!sp.theoryPassed)+'</td></tr>'+
+                '<tr><td>线上课程</td><td>≥60 分</td><td>'+(sp.onlineScore||0)+' 分</td><td>'+badge(!!sp.onlinePassed)+'</td></tr>'+
+                '<tr><td>实操</td><td>≥60 分</td><td>'+(sp.practicalScore||0)+' 分</td><td>'+badge(!!sp.practicalPassed)+'</td></tr>');
+        } else if(stageId === 1){
+            body = table(['考核项','标准','状态'],
+                [['曼哈顿系统',sp.manhattan],['雅典娜系统',sp.athena],['岗位责任',sp.responsibility],['判责逻辑',sp.judgment]].map(function(x){
+                    return '<tr><td>'+x[0]+'</td><td>独立完成</td><td>'+badge(!!x[1])+'</td></tr>';
+                }).join(''));
+        } else if(stageId === 2 || stageId === 3){
+            var isFull = stageId === 2;
+            var scores = (isFull ? sp.fullCheckScores : sp.mockScores) || [];
+            var files = (isFull ? sp.fullCheckFiles : sp.mockFiles) || [];
+            var label = isFull ? '实操全检考试' : '模拟判责';
+            var rows = '';
+            for(var i=0;i<3;i++){
+                var v = scores[i];
+                var has = v !== undefined && v !== null && v !== '';
+                var f = files[i];
+                var fileHtml = '—';
+                if (f && (f.url || f.data)) {
+                    var fname = (f.name && String(f.name).length <= 20) ? f.name : '查看记录';
+                    fileHtml = '<a href="' + escapeHtml(f.url || f.data) + '" target="_blank" style="color:#2a5298;text-decoration:underline;">' + escapeHtml(fname) + '</a>';
+                }
+                rows += '<tr><td>第 '+(i+1)+' 次</td><td>'+label+'</td><td>≥90%</td><td>'+(has ? v+' %' : '—')+'</td><td>'+(has ? badge(Number(v)>=90) : '<span style="color:#94a3b8;">待录入</span>')+'</td><td>'+fileHtml+'</td></tr>';
+            }
+            body = table(['次数','项目','标准','成绩','是否通过','记录上传'], rows) +
+                '<div style="margin-top:8px;font-size:0.78rem;color:#64748b;">通过率：'+(isFull?(sp.fullCheckRate||0):(sp.mockRate||0))+'% · 已考次数：'+(isFull?(sp.fullCheckAttempts||0):(sp.mockAttempts||0))+'</div>';
+        } else if(stageId === 4){
+            var rows = '';
+            var maxW = Math.max(6, Number(sp.formalWeek) || 0, Number(sp.maxWeek) || 0);
+            for(var w=1;w<=maxW;w++){
+                var tgt = LEGACY_WEEK_TARGETS[w-1] || LEGACY_WEEK_TARGETS[5];
+                var eff = (sp.weeklyEff && sp.weeklyEff[w] !== undefined && sp.weeklyEff[w] !== null) ? sp.weeklyEff[w] : (w===sp.formalWeek ? (sp.currentEfficiency||null) : (sp.historicalEff && sp.historicalEff[w] !== undefined ? sp.historicalEff[w] : null));
+                var mis = (sp.weeklyMis && sp.weeklyMis[w] !== undefined && sp.weeklyMis[w] !== null) ? sp.weeklyMis[w] : (w===sp.formalWeek ? (sp.currentMistakes||null) : (sp.historicalMis && sp.historicalMis[w] !== undefined ? sp.historicalMis[w] : null));
+                var att = (sp.weeklyAttendance && sp.weeklyAttendance[w] !== undefined && sp.weeklyAttendance[w] !== null) ? sp.weeklyAttendance[w] : (w===sp.formalWeek ? (sp.currentAttendance||null) : (sp.historicalAttendance && sp.historicalAttendance[w] !== undefined ? sp.historicalAttendance[w] : null));
+                var vol = (sp.weeklyVolume && sp.weeklyVolume[w] !== undefined && sp.weeklyVolume[w] !== null) ? sp.weeklyVolume[w] : (eff!==null && att!==null && Number(att)>0 ? Math.round(Number(eff)*Number(att)) : null);
+                var calEff = (vol!==null && att!==null && Number(att)>0) ? Math.round(Number(vol)/Number(att)*10)/10 : eff;
+                var acc = (vol!==null && Number(vol)>0 && mis!==null) ? Math.round((Number(vol)-Number(mis))/Number(vol)*10000)/100 : null;
+                var has = eff!==null && mis!==null && att!==null;
+                var wkPassed = has && Number(eff)>=tgt.minEff && Number(mis)<=tgt.maxError;
+                var isCurrent = (w===sp.formalWeek && !sp.graduatedFormal);
+                rows += '<tr'+(isCurrent?' style="background:#eef4ff;"':'')+'><td>第 '+w+' 周'+(isCurrent?'（当前）':'')+'</td><td>≥'+tgt.minEff+'</td><td>≤'+tgt.maxError+'</td><td>'+(vol!==null?vol:'—')+'</td><td>'+(att!==null?att:'—')+'</td><td>'+(calEff!==null?calEff:'—')+'</td><td>'+(mis!==null?mis:'—')+'</td><td>'+(acc!==null?acc+'%':'—')+'</td><td>'+(has?badge(wkPassed):'<span style="color:#94a3b8;">待录入</span>')+'</td></tr>';
+            }
+            body = '<div style="overflow-x:auto;"><table class="stage-detail-table" style="min-width:900px;"><thead><tr><th>周次</th><th>人效要求</th><th>失误要求</th><th>周判责量</th><th>出勤天数</th><th>学员人效</th><th>学员失误</th><th>准确率</th><th>达标</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+            if(sp.graduatedFormal) body += '<div class="rule-hint" style="background:#f0fdf4;border-color:#bbf7d0;margin-top:10px;"><span>🎓 已正式判责毕业</span></div>';
         }
         var html = '<div class="modal-overlay" id="legacyStageModal" onclick="if(event.target===this)this.remove()">'+
-            '<div class="modal-container" style="max-width:560px;"><div class="modal-header"><span>'+escapeHtml(st.name)+'（旧 5 阶段档案）</span>'+
+            '<div class="modal-container" style="max-width:860px;">'+
+            '<div class="modal-header"><span>📋 '+escapeHtml(st.name)+' · '+escapeHtml(student.name)+' ('+escapeHtml(student.site||'')+') · 档案查看</span>'+
             '<button class="modal-close-btn" onclick="document.getElementById(\'legacyStageModal\').remove()">✕</button></div>'+
-            '<div class="modal-body"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">'+
-            '<span>阶段得分：<strong>'+score+' 分</strong></span><span>状态：<strong style="color:'+(passed?'#27ae60':'#f39c12')+';">'+(passed?'已通过':'未通过')+'</strong></span></div>'+
-            '<table style="width:100%;border-collapse:collapse;font-size:0.82rem;"><thead><tr style="background:#f8fafc;">'+
-            '<th style="padding:6px 10px;text-align:left;">考核项</th><th style="padding:6px 10px;text-align:center;">状态</th><th style="padding:6px 10px;text-align:center;">明细</th>'+
-            '</tr></thead><tbody>'+rows.join('')+'</tbody></table>'+
-            '<div style="margin-top:10px;font-size:0.7rem;color:#94a3b8;">历史档案只读，不套用新的 7 阶段考核项。</div></div></div></div>';
+            '<div class="modal-body">'+
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap;">'+
+            '<span>阶段得分：<strong>'+score+' 分</strong></span>'+
+            '<span>阶段状态：<strong style="color:'+(passed?'#27ae60':'#f39c12')+';">'+(passed?'已通过':'未通过')+'</strong></span></div>'+
+            body+
+            '<div style="margin-top:10px;font-size:0.7rem;color:#94a3b8;">历史档案只读，不套用新的 7 阶段考核项。</div>'+
+            '</div></div></div>';
         var old = document.getElementById('legacyStageModal'); if(old) old.remove();
         document.body.insertAdjacentHTML('beforeend', html);
     }
@@ -4241,7 +4276,7 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li><b>2026-12-14（档案/启动）：</b>档案馆旧学员保持 5 阶段，点模块可看只读详情，成长看板旧学员用 5 阶段；首页启动瘦身：questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index 改按需，去掉题库自愈、判责量、学习地图、失误看板的启动预拉；考试做题页改一题一页（进度/已答计数 + 上一题/下一题，最后一题提交）；功能与权限页补 8 条控制台应急命令（与使用手册一致，第 8 条标危险）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li><b>2026-12-14（档案/启动）：</b>档案馆旧学员保持 5 阶段，点模块可看各阶段详细（含正式判责每周人效/失误/出勤/准确率、记录链接可点），成长看板旧学员用 5 阶段；首页启动瘦身：questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index 改按需，去掉题库自愈、判责量、学习地图、失误看板的启动预拉；考试做题页改一题一页（进度/已答计数 + 上一题/下一题，最后一题提交）；功能与权限页补 8 条控制台应急命令（游客只可见 1–4，管理员可见全部，第 8 条标危险）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li></ul>
 <div class="ym-note">最后核对：2026-12-14 · 适用版本：20261214.4。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
@@ -4322,9 +4357,9 @@ location.reload();</pre>
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
       {date:'2026-12-14', type:'修复', module:'数据分析', title:'自定义日期不显示 C. 抽检数据汇总', detail:'自定义日期确认后漏了清除 samplingCardCache + refreshSamplingFromFeishu，抽检卡片不刷新；已补上与周/月/年一致的处理。', version:'20261214.3', status:'local'},
-      {date:'2026-12-14', type:'更新', module:'功能与权限', title:'新增控制台应急命令', detail:'功能与权限页新增 8 条控制台应急命令（退出扫码/只退管理员/清临时密码/强制检查版本/清表格授权/清看板缓存/强拉云端/清空本机缓存），带危险提示；与使用手册一致。', version:'20261214.4', status:'local'},
+      {date:'2026-12-14', type:'更新', module:'功能与权限', title:'新增控制台应急命令', detail:'功能与权限页新增 8 条控制台应急命令（退出扫码/只退管理员/清临时密码/强制检查版本/清表格授权/清看板缓存/强拉云端/清空本机缓存），带危险提示；游客只可见 1–4，管理员可见全部 8 条。', version:'20261214.4', status:'local'},
       {date:'2026-12-14', type:'更新', module:'考试系统', title:'做题页改一题一页', detail:'一题一页 + 进度/已答计数 + 上一题/下一题，最后一题变提交；判分、补考、计时、试题反馈不变。', version:'20261214.4', status:'local'},
-      {date:'2026-12-14', type:'修复', module:'新人档案馆', title:'旧学员点模块无反应 + 看板显示 7 阶段', detail:'旧 5 阶段档案点模块补只读阶段详情弹窗；成长看板对 stageVersion=5 改用 LEGACY_STAGES_DETAIL（5 模块/旧评分），下拉包含已归档本人。', version:'20261214.4', status:'local'},
+      {date:'2026-12-14', type:'修复', module:'新人档案馆', title:'旧学员点模块无反应 + 看板显示 7 阶段', detail:'旧 5 阶段档案点模块补只读阶段详情弹窗：各阶段成绩明细、正式判责每周人效/失误/出勤/准确率、考试记录链接可点；成长看板对 stageVersion=5 改用 LEGACY_STAGES_DETAIL（5 模块/旧评分），下拉包含已归档本人。', version:'20261214.4', status:'local'},
       {date:'2026-12-14', type:'优化', module:'首页加载', title:'启动瘦身：大 key 按需 + 去掉首页预拉', detail:'启动整表拉取排除 questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index；题库自愈、判责量、学习地图、失误看板改到进模块时拉；启动 payload 约 4.48MB 降至 3.2MB 以内。', version:'20261214.4', status:'local'},
       {date:'2026-12-14', type:'修复', module:'新人培养', title:'日期边界修正（已学习/剩余天数/默认日期）', detail:'getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString，避免中国时区 0–8 点写成昨天或已学习少算一天；邮件取数兜底日期同改。', version:'20261214.3', status:'local'},
       {date:'2026-12-14', type:'修复', module:'数据分析', title:'自定义日期多期对比漏掉首日', detail:'new Date(YYYY-MM-DD) 在中国时区是当天 08:00，periodRanges 未归零导致每个周期第一天被排除；已把区间归零到 00:00、结束到 23:59:59；12/7–12/13 深圳恢复 45。', version:'20261214.2', status:'local'},
@@ -17793,6 +17828,7 @@ sessionStorage.removeItem('yxtAuthFailCount');
 location.reload();</pre></details>
                 <details style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;margin-bottom:10px;"><summary style="cursor:pointer;font-weight:700;color:#1f3a6b;font-size:.85rem;">4. 强制检查新版本</summary><pre style="background:#0f1724;color:#dbeafe;border-radius:10px;padding:10px 12px;font-size:.72rem;line-height:1.6;white-space:pre-wrap;word-break:break-all;margin-top:8px;">localStorage.removeItem('_yxtVerCheckTs');
 location.reload();</pre></details>
+                ${isAdminMode() ? `
                 <details style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;margin-bottom:10px;"><summary style="cursor:pointer;font-weight:700;color:#1f3a6b;font-size:.85rem;">5. 清除飞书表格授权（不是扫码登录）</summary><pre style="background:#0f1724;color:#dbeafe;border-radius:10px;padding:10px 12px;font-size:.72rem;line-height:1.6;white-space:pre-wrap;word-break:break-all;margin-top:8px;">localStorage.removeItem('feishu_token');
 location.reload();</pre></details>
                 <details style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;margin-bottom:10px;"><summary style="cursor:pointer;font-weight:700;color:#1f3a6b;font-size:.85rem;">6. 清除失误看板缓存</summary><pre style="background:#0f1724;color:#dbeafe;border-radius:10px;padding:10px 12px;font-size:.72rem;line-height:1.6;white-space:pre-wrap;word-break:break-all;margin-top:8px;">localStorage.removeItem('errorDashboardCache');
@@ -17803,6 +17839,7 @@ location.reload();</pre></details>
 sessionStorage.clear();
 location.reload();</pre></details>
                 <div class="yxg-note" style="border-left-color:#c0392b;color:#c0392b;"><b>⚠️ 第 8 条危险：</b>会删掉本机所有优学堂设置和未同步的改动；云端数据会重新拉，但本机独有的修改会丢。除非明确要重置，否则不要用。</div>
+                ` : ''}
         `;
 
 document.getElementById('mainContent').innerHTML =
