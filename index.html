@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261217.5">
+    <meta name="yxt-ver" content="20261217.8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -4182,7 +4182,7 @@
 <tr><td>纳期配置</td><td>改 7 个阶段的整体纳期天数（自然日），阶段内不拆项；到期未完成只提醒一次，发给学员+品控。</td></tr>
 <tr><td>变动树</td><td>按日期记录每次新增/更新/修复/优化/部署/事故，支持关键词和类型筛选；内容随 index.html 一起发布，不占云端数据。</td></tr>
 <tr><td>判责量同步</td><td>按年/月/日展开：年、月显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，看人名、站点、判责量和品类明细；也可手动同步。最新日期指针只前进不后退。</td></tr>
-<tr><td>抽检量同步</td><td>卡片显示最新同步日期和天数/总条数；点开看最后同步时间、覆盖范围、线上/实物合计、飞书最后行号；按年/月/日折叠展示每天线上/实物/合计与行号区间，可搜日期，点日期看当天按站点/初审人的数量（7 月前未填初审人的显示「未填初审人」）；可点「刷新索引」重新读云端。</td></tr>
+<tr><td>抽检量同步</td><td>卡片显示最新同步日期和天数/总条数；点开看最后同步时间、覆盖范围、线上/实物合计、飞书最后行号；按年/月/日折叠展示每天线上/实物/合计与行号区间，可搜日期；点日期弹窗看当天明细：按站点分组，每个初审人一行，六列等宽居中（初审人 / 业务方 / 业务线 / 抽检人 / 数量 / 合计）；业务方、业务线、抽检人一行一个带数量，数量列拆线上/实物，合计列显示该人当天总数；每个站点表格底部有居中合计行（线上/实物/总计、共多少人、各抽检人分别抽了多少）；三个站点底色区分（成都浅绿 / 青岛浅蓝 / 深圳浅黄）；空值显示「未填…」；可点「刷新索引」重新读云端。</td></tr>
 <tr><td>审计日志</td><td>记录管理员敏感操作，页面保留上限 200 条。</td></tr>
 <tr><td>文档与云端</td><td>飞书文档、Supabase/Cloudflare、GitHub 自动化入口；飞书文档可在页内打开。</td></tr>
 </tbody></table>`
@@ -4280,8 +4280,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li><b>2026-12-14（档案/启动）：</b>档案馆旧学员保持 5 阶段，点模块可看各阶段详细（含正式判责每周人效/失误/出勤/准确率、记录链接可点），成长看板旧学员用 5 阶段；首页启动瘦身：questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index 改按需，去掉题库自愈、判责量、学习地图、失误看板的启动预拉；考试做题页改一题一页（进度/已答计数 + 上一题/下一题，最后一题提交）；功能与权限页补 8 条控制台应急命令（游客只可见 1–4，管理员可见全部，第 8 条标危险）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li><li><b>2026-12-17：</b>数据分析「B. 初审失误对比（多期对比）」初审准确率恢复自动计算：(按站点过滤的判责量 − 本期失误量) ÷ 判责量 × 100%，失误量取本次飞书三张失误表（全部来源），上期趋势同算法；人员名单与站点归属不再写死，按管理后台「人员管理」；离职人员选定周期有数据或包含在职期间仍显示，已离职后才隐藏（刘锐补记 2026-11-30 离职、站点成都）；C. 抽检数据汇总加拉取进度条并合并重复拉取；抽检量改走本地增量缓存 + 复用 mEiT35 原始行，不再整表拉线上/实物两张十余万行大表；抽检量增加云端按天同步（每天 9:30，日键 feishu_sampling_YYYY-MM-DD + 索引 feishu_sampling_index，首次全量 2026-01-01 起共 316 天），页面选周期先读云端、缺的日期（含今天）只从飞书尾部增量补拉并回写云端，补拉失败显示已有数据并提示缺几天；每周日 11:00 全量校验并校准；7 月前抽检数据源无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容序列号/斜杠/中文/8位/美式/两位年/全角等格式；管理后台新增「抽检量同步」卡片与记录页（最新日期/天数/总条数、按年/月/日折叠看每天线上/实物/合计/行号区间、日期搜索、点日期看站点/初审人明细、刷新索引）；云端抽检量日键新增 D 业务方 / E 业务线 / G 抽检人维度（dims 组合计数，空值存空串，已全量重建 316 天），页面暂不展示，后续按需再用。</li></ul>
-<div class="ym-note">最后核对：2026-12-17 · 适用版本：20261217.5。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li><b>2026-12-14（档案/启动）：</b>档案馆旧学员保持 5 阶段，点模块可看各阶段详细（含正式判责每周人效/失误/出勤/准确率、记录链接可点），成长看板旧学员用 5 阶段；首页启动瘦身：questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index 改按需，去掉题库自愈、判责量、学习地图、失误看板的启动预拉；考试做题页改一题一页（进度/已答计数 + 上一题/下一题，最后一题提交）；功能与权限页补 8 条控制台应急命令（游客只可见 1–4，管理员可见全部，第 8 条标危险）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li><li><b>2026-12-17：</b>数据分析「B. 初审失误对比（多期对比）」初审准确率恢复自动计算：(按站点过滤的判责量 − 本期失误量) ÷ 判责量 × 100%，失误量取本次飞书三张失误表（全部来源），上期趋势同算法；人员名单与站点归属不再写死，按管理后台「人员管理」；离职人员选定周期有数据或包含在职期间仍显示，已离职后才隐藏（刘锐补记 2026-11-30 离职、站点成都）；C. 抽检数据汇总加拉取进度条并合并重复拉取；抽检量改走本地增量缓存 + 复用 mEiT35 原始行，不再整表拉线上/实物两张十余万行大表；抽检量增加云端按天同步（每天 9:30，日键 feishu_sampling_YYYY-MM-DD + 索引 feishu_sampling_index，首次全量 2026-01-01 起共 316 天），页面选周期先读云端、缺的日期（含今天）只从飞书尾部增量补拉并回写云端，补拉失败显示已有数据并提示缺几天；每周日 11:00 全量校验并校准；7 月前抽检数据源无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容序列号/斜杠/中文/8位/美式/两位年/全角等格式；管理后台新增「抽检量同步」卡片与记录页（最新日期/天数/总条数、按年/月/日折叠看每天线上/实物/合计/行号区间、日期搜索、点日期看站点/初审人明细、刷新索引）；云端抽检量日键新增 D 业务方 / E 业务线 / G 抽检人维度（dims 组合计数，空值存空串，已全量重建 316 天）；抽检量同步记录点日期弹窗新增「业务方」「业务线」「抽检人」三张汇总小表。</li></ul>
+<div class="ym-note">最后核对：2026-12-17 · 适用版本：20261217.8。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4315,7 +4315,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261217.5 · 最后核对 2026-12-17</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261217.8 · 最后核对 2026-12-17</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4360,11 +4360,14 @@ location.reload();</pre>
     // ==================== 优学堂变动树（2026-12-06）====================
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
-      {date:'2026-12-17', type:'更新', module:'抽检量', title:'云端抽检量加存 D 业务方 / E 业务线 / G 抽检人', detail:'云端日键新增 dims 字段：按「站点|业务方|业务线|初审人|抽检人」组合计数（dims.online / dims.physical 的 combos 数组），7 月前为空的字段存空串；已全量重建 316 天（共 27,933 条组合，全部日键约 1.04MB）；页面尾部补拉与回写改读 6 列并合并 dims，不会覆盖丢失；本次暂不在页面展示，后续有需求再用。', version:'20261217.5', status:'local'},
-      {date:'2026-12-17', type:'新增', module:'管理后台', title:'新增「抽检量同步」卡片与记录页', detail:'照判责量同步：卡片显示最新同步日期 + 天数/总条数（按距今天数变色）；点开显示最后同步时间、覆盖范围、线上/实物/合计条数、飞书最后行号；按年/月/日折叠树展示每天线上/实物/合计与行号区间，支持日期搜索；点日期弹窗看当天按站点/初审人明细（7 月前未填初审人显示「未填初审人」）；「刷新索引」重新读云端 feishu_sampling_index。', version:'20261217.5', status:'local'},
-      {date:'2026-12-17', type:'更新', module:'数据分析', title:'抽检量改读云端，缺的日期从飞书补拉并回写', detail:'C. 抽检数据汇总 与 模块3 抽检覆盖率 优先读云端日键 feishu_sampling_YYYY-MM-DD；选定周期内云端缺的日期（含今天）只从飞书尾部增量拉 A/B/F 并回写云端日键+索引；云端/本机缓存都不可用时才回退整表；补拉失败时显示云端已有数据并提示缺几天；7 月前 F 列无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容多种格式（序列号/斜杠/点/中文/8位/美式/两位年/全角）；启动整表同步排除 feishu_sampling_*。', version:'20261217.5', status:'local'},
-      {date:'2026-12-17', type:'新增', module:'抽检量', title:'抽检量云端每日同步（9:30）+ 每周校验校准', detail:'新增 sampling-daily-sync.js + 两个 workflow（sampling-daily-sync.yml 每天 9:30、sampling-weekly-verify.yml 每周日 11:00），Cloudflare 闹钟加 cron 30 1 * * *（每天 9:30 北京）与 0 3 * * SUN（周日 11:00 北京）；飞书抽检数据源线上/实物按 A/B/F 三列汇总到云端日键 + 索引 feishu_sampling_index（含每天行号区间/lastRow）；已全量建库 2026-01-01~12-17 共 316 天（线上 92,809 / 实物 167,800）；每日增量（只拉新增行，同一天追加会合并）；每周全量校验，不一致自动按飞书覆盖/清零/重建索引并回读核对，结果发飞书卡片；失败发告警卡。', version:'20261217.5', status:'local'},
-      {date:'2026-12-17', type:'优化', module:'数据分析', title:'C. 抽检数据汇总抽检量改走增量缓存（秒开）', detail:'C 卡抽检量不再整表拉线上/实物抽检表（实测 93,900 / 169,235 行 × 20 列，慢就慢在这里）：改用本地抽检缓存（feishuSamplingCacheV4，增量拉新增行）按日/周聚合，分析刚刷新的缓存直接复用；mEiT35 原始行由分析主流程顺手缓存复用；refreshFeishuSamplingCache 并发合并同一 Promise；抽检量站点筛选改为按站点配置动态判断全选。', version:'20261217.5', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗站点底色区分', detail:'抽检量明细弹窗里站点分块底色区分：成都浅绿 #e3f6ea / 青岛浅蓝 #e4efff / 深圳浅黄 #fdf1cc / 郑州浅灰 #eef2f7（其它站点用站点配置色兜底）；表头与合计行半透明白底叠加。', version:'20261217.8', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗改版：六列等宽居中 + 站点合计', detail:'点日期弹窗按站点分组，每个初审人一行；六列等宽（16.66%）且水平+垂直居中：初审人 / 业务方 / 业务线 / 抽检人 / 数量（线上、实物两行） / 合计；业务方/业务线/抽检人一行一个带数量、降序；站点标题显示 站点 · 总数（线上：x · 实物：y）；每个站点底部加居中合计行：线上/实物/总计、共 N 人（初审人数）、各抽检人分别抽了多少。', version:'20261217.8', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量同步记录明细加业务方/业务线/抽检人', detail:'管理后台「抽检量同步记录」点日期弹出的当天明细里：线上/实物两个分块在原有「站点→初审人」列表下方新增「业务方」「业务线」「抽检人」三张汇总小表（空值显示未填…），数据来自云端日键 dims.combos。', version:'20261217.8', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'抽检量', title:'云端抽检量加存 D 业务方 / E 业务线 / G 抽检人', detail:'云端日键新增 dims 字段：按「站点|业务方|业务线|初审人|抽检人」组合计数（dims.online / dims.physical 的 combos 数组），7 月前为空的字段存空串；已全量重建 316 天（共 27,933 条组合，全部日键约 1.04MB）；页面尾部补拉与回写改读 6 列并合并 dims，不会覆盖丢失；本次暂不在页面展示，后续有需求再用。', version:'20261217.8', status:'local'},
+      {date:'2026-12-17', type:'新增', module:'管理后台', title:'新增「抽检量同步」卡片与记录页', detail:'照判责量同步：卡片显示最新同步日期 + 天数/总条数（按距今天数变色）；点开显示最后同步时间、覆盖范围、线上/实物/合计条数、飞书最后行号；按年/月/日折叠树展示每天线上/实物/合计与行号区间，支持日期搜索；点日期弹窗看当天按站点/初审人明细（7 月前未填初审人显示「未填初审人」）；「刷新索引」重新读云端 feishu_sampling_index。', version:'20261217.8', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'数据分析', title:'抽检量改读云端，缺的日期从飞书补拉并回写', detail:'C. 抽检数据汇总 与 模块3 抽检覆盖率 优先读云端日键 feishu_sampling_YYYY-MM-DD；选定周期内云端缺的日期（含今天）只从飞书尾部增量拉 A/B/F 并回写云端日键+索引；云端/本机缓存都不可用时才回退整表；补拉失败时显示云端已有数据并提示缺几天；7 月前 F 列无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容多种格式（序列号/斜杠/点/中文/8位/美式/两位年/全角）；启动整表同步排除 feishu_sampling_*。', version:'20261217.8', status:'local'},
+      {date:'2026-12-17', type:'新增', module:'抽检量', title:'抽检量云端每日同步（9:30）+ 每周校验校准', detail:'新增 sampling-daily-sync.js + 两个 workflow（sampling-daily-sync.yml 每天 9:30、sampling-weekly-verify.yml 每周日 11:00），Cloudflare 闹钟加 cron 30 1 * * *（每天 9:30 北京）与 0 3 * * SUN（周日 11:00 北京）；飞书抽检数据源线上/实物按 A/B/F 三列汇总到云端日键 + 索引 feishu_sampling_index（含每天行号区间/lastRow）；已全量建库 2026-01-01~12-17 共 316 天（线上 92,809 / 实物 167,800）；每日增量（只拉新增行，同一天追加会合并）；每周全量校验，不一致自动按飞书覆盖/清零/重建索引并回读核对，结果发飞书卡片；失败发告警卡。', version:'20261217.8', status:'local'},
+      {date:'2026-12-17', type:'优化', module:'数据分析', title:'C. 抽检数据汇总抽检量改走增量缓存（秒开）', detail:'C 卡抽检量不再整表拉线上/实物抽检表（实测 93,900 / 169,235 行 × 20 列，慢就慢在这里）：改用本地抽检缓存（feishuSamplingCacheV4，增量拉新增行）按日/周聚合，分析刚刷新的缓存直接复用；mEiT35 原始行由分析主流程顺手缓存复用；refreshFeishuSamplingCache 并发合并同一 Promise；抽检量站点筛选改为按站点配置动态判断全选。', version:'20261217.8', status:'local'},
       {date:'2026-12-17', type:'新增', module:'数据分析', title:'C. 抽检数据汇总加拉取进度条', detail:'📊 抽检失误数据卡片顶部显示进度条和百分比：授权→线上/实物抽检表→抽检失误数据→失误类型占比→完成；同时合并重复拉取（线上/实物表、抽检失误表各只拉一次）。', version:'20261217.1', status:'local'},
       {date:'2026-12-17', type:'修复', module:'数据分析', title:'离职人员按选定周期显示', detail:'选定周期内有数据（失误或判责量）的离职人员照常显示；没数据时，区间包含在职期间（离职日期≥周期开始日）仍显示，选定区间开始时已离职才隐藏。刘锐补记离职日期 2026-11-30（最后有判责量那天）并留存站点成都。', version:'20261217.1', status:'local'},
       {date:'2026-12-17', type:'更新', module:'数据分析', title:'人员/站点归属改按后台人员管理', detail:'删除写死的默认人员名单和看板 _SITE_MAP；数据分析、抽检覆盖率、判责量树、失误看板、姓名修正的名单与站点归属一律以管理后台「人员管理」为准（本地+云端 adminPersonSiteMap），离职时站点留存 departedPersonSiteMap；全站判断按站点配置动态取，不再写死 3 个。', version:'20261217.1', status:'local'},
@@ -5643,26 +5646,94 @@ location.reload();</pre>
             host.innerHTML = main;
         }
         window.renderSamplingAdminTree = renderSamplingAdminTree;
-        function _sampDetailSection(title, map) {
-            map = map || {};
-            var sites = Object.keys(map);
-            var total = 0, html = '';
-            sites.forEach(function(st) { var pm = map[st] || {}; Object.keys(pm).forEach(function(n) { total += Number(pm[n]) || 0; }); });
-            if (!total) return '';
-            html += '<div style="font-weight:700;color:#1f3a6b;font-size:0.86rem;margin:10px 0 6px;">' + title + '（' + _sampFmtN(total) + '）</div>';
-            sites.forEach(function(st) {
-                var pm = map[st] || {};
-                var names = Object.keys(pm).sort(function(a, b) { return (Number(pm[b]) || 0) - (Number(pm[a]) || 0); });
-                var stTotal = 0;
-                names.forEach(function(n) { stTotal += Number(pm[n]) || 0; });
-                if (!stTotal) return;
-                html += '<div style="margin-bottom:8px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">' +
-                    '<div style="background:#f8fafc;padding:5px 8px;font-size:0.78rem;font-weight:600;color:#334155;">' + escapeHtml(st || '（无站点）') + ' · ' + _sampFmtN(stTotal) + '</div>' +
-                    '<table style="width:100%;border-collapse:collapse;font-size:0.76rem;"><tbody>';
-                names.forEach(function(n) {
-                    html += '<tr style="border-top:1px solid #eef2f6;"><td style="padding:4px 8px;">' + (n ? escapeHtml(n) : '<span style="color:#94a3b8;">（未填初审人）</span>') + '</td><td style="padding:4px 8px;text-align:right;font-weight:600;">' + _sampFmtN(pm[n]) + '</td></tr>';
+        // 站点背景色：成都绿 / 青岛蓝 / 深圳黄（与站点配置同色系），其它站点用配置色或浅灰
+        function _sampSiteBg(site) {
+            var palette = { '成都': '#e3f6ea', '青岛': '#e4efff', '深圳': '#fdf1cc', '郑州': '#eef2f7', '直属': '#f3f4f6' };
+            if (palette[site]) return palette[site];
+            try { var c = getSiteColor(site); if (c) return c; } catch(e) {}
+            return '#f8fafc';
+        }
+        // 抽检量明细弹窗内容：按站点分组；每个初审人一行；六列等宽居中；业务方/业务线/抽检人来云端 dims 组合
+        function _sampDayDetailHtml(v) {
+            if (!v) return '';
+            var sites = {};
+            function ensureSite(st) { if (!sites[st]) sites[st] = { site: st, online: 0, physical: 0, revs: {} }; return sites[st]; }
+            function ensureRev(so, rev) { if (!so.revs[rev]) so.revs[rev] = { rev: rev, online: 0, physical: 0, biz: {}, line: {}, sampler: {} }; return so.revs[rev]; }
+            ['online', 'physical'].forEach(function(tp) {
+                var m = v[tp] || {};
+                Object.keys(m).forEach(function(st) {
+                    var so = ensureSite(st || '（无站点）');
+                    var pm = m[st] || {};
+                    Object.keys(pm).forEach(function(rv) {
+                        var cnt = Number(pm[rv]) || 0;
+                        if (!cnt) return;
+                        so[tp] += cnt;
+                        ensureRev(so, rv)[tp] += cnt;
+                    });
                 });
-                html += '</tbody></table></div>';
+            });
+            ['online', 'physical'].forEach(function(tp) {
+                var combos = (v.dims && v.dims[tp] && v.dims[tp].combos) || [];
+                combos.forEach(function(c) {
+                    if (!Array.isArray(c) || c.length < 6) return;
+                    var cnt = Number(c[5]) || 0;
+                    if (!cnt) return;
+                    var so = ensureSite(String(c[0] == null ? '' : c[0]).trim() || '（无站点）');
+                    var rv = ensureRev(so, String(c[3] == null ? '' : c[3]).trim());
+                    function add(obj, k) { var kk = String(k == null ? '' : k).trim(); obj[kk] = (obj[kk] || 0) + cnt; }
+                    add(rv.biz, c[1]); add(rv.line, c[2]); add(rv.sampler, c[4]);
+                });
+            });
+            var siteList = Object.keys(sites).map(function(k) { return sites[k]; }).filter(function(so) { return (so.online + so.physical) > 0; });
+            if (!siteList.length) return '';
+            siteList.sort(function(a, b) { return (b.online + b.physical) - (a.online + a.physical); });
+            function fmtLines(obj, blank) {
+                var arr = Object.keys(obj || {}).map(function(k) { return { k: k, n: obj[k] }; }).sort(function(a, b) { return b.n - a.n; });
+                if (!arr.length) return '<span style="color:#94a3b8;">' + blank + '</span>';
+                return arr.map(function(x) {
+                    return '<div style="white-space:nowrap;">' + (x.k ? escapeHtml(x.k) : '<span style="color:#94a3b8;">' + blank + '</span>') + '<span style="color:#64748b;font-size:11.5px;">(' + _sampFmtN(x.n) + ')</span></div>';
+                }).join('');
+            }
+            var thBase = 'width:16.66%;background:rgba(255,255,255,0.6);color:#475569;font-weight:600;padding:6px 8px;text-align:center;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;';
+            var thead = '<thead><tr>' +
+                '<th style="' + thBase + '">初审人</th>' +
+                '<th style="' + thBase + '">业务方</th>' +
+                '<th style="' + thBase + '">业务线</th>' +
+                '<th style="' + thBase + '">抽检人</th>' +
+                '<th style="' + thBase + '">数量</th>' +
+                '<th style="' + thBase + '">合计</th></tr></thead>';
+            var cellBase = 'padding:7px 8px;border-top:1px solid #eef2f6;vertical-align:middle;text-align:center;line-height:1.75;word-break:break-word;';
+            var html = '';
+            siteList.forEach(function(so) {
+                var total = so.online + so.physical;
+                var revList = Object.keys(so.revs).map(function(k) { return so.revs[k]; }).sort(function(a, b) { return (b.online + b.physical) - (a.online + a.physical); });
+                var namedCount = revList.filter(function(rv) { return rv.rev; }).length;
+                var samplerTotals = {};
+                revList.forEach(function(rv) {
+                    Object.keys(rv.sampler || {}).forEach(function(k) { samplerTotals[k] = (samplerTotals[k] || 0) + rv.sampler[k]; });
+                });
+                var samplerStr = Object.keys(samplerTotals).map(function(k) { return { k: k, n: samplerTotals[k] }; })
+                    .sort(function(a, b) { return b.n - a.n; })
+                    .map(function(x) { return (x.k ? escapeHtml(x.k) : '未填') + '（' + _sampFmtN(x.n) + '）'; }).join(' · ');
+                var siteBg = _sampSiteBg(so.site);
+                html += '<div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:12px;background:' + siteBg + ';">' +
+                    '<div style="background:rgba(255,255,255,0.45);padding:8px 12px;font-weight:700;font-size:14px;color:#1f3a6b;border-bottom:1px solid rgba(148,163,184,0.25);">' + escapeHtml(so.site) + ' · ' + _sampFmtN(total) + ' <span style="font-weight:500;color:#64748b;font-size:12.5px;">（线上：' + _sampFmtN(so.online) + ' · 实物：' + _sampFmtN(so.physical) + '）</span></div>' +
+                    '<table style="width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;">' + thead + '<tbody>';
+                revList.forEach(function(rv) {
+                    var tot = rv.online + rv.physical;
+                    html += '<tr>' +
+                        '<td style="' + cellBase + 'font-weight:700;color:#1e293b;">' + (rv.rev ? escapeHtml(rv.rev) : '<span style="color:#94a3b8;">（未填初审人）</span>') + '</td>' +
+                        '<td style="' + cellBase + '">' + fmtLines(rv.biz, '（未填）') + '</td>' +
+                        '<td style="' + cellBase + '">' + fmtLines(rv.line, '（未填）') + '</td>' +
+                        '<td style="' + cellBase + '">' + fmtLines(rv.sampler, '（未填）') + '</td>' +
+                        '<td style="' + cellBase + '"><div style="white-space:nowrap;">线上（<b>' + _sampFmtN(rv.online) + '</b>）</div><div style="white-space:nowrap;">实物（<b>' + _sampFmtN(rv.physical) + '</b>）</div></td>' +
+                        '<td style="' + cellBase + 'font-size:14px;font-weight:700;color:#b45309;">' + _sampFmtN(tot) + '</td>' +
+                        '</tr>';
+                });
+                html += '<tr><td colspan="6" style="text-align:center;background:rgba(255,255,255,0.55);font-weight:700;color:#1f3a6b;padding:8px;border-top:2px solid #f1c27d;vertical-align:middle;">' +
+                    '<div>合计：线上（' + _sampFmtN(so.online) + '）· 实物（' + _sampFmtN(so.physical) + '）· 总计（' + _sampFmtN(total) + '）· 共 ' + namedCount + ' 人</div>' +
+                    (samplerStr ? '<div style="font-weight:500;font-size:12px;color:#475569;margin-top:2px;">抽检人：' + samplerStr + '</div>' : '') +
+                    '</td></tr></tbody></table></div>';
             });
             return html;
         }
@@ -5671,14 +5742,14 @@ location.reload();</pre>
             var overlay = document.createElement('div');
             overlay.id = 'sampDayPopup'; overlay.className = 'modal-overlay';
             overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
-            overlay.innerHTML = '<div class="modal-container" style="max-width:720px;"><div class="modal-header">🧪 抽检量明细 · ' + escapeHtml(date) + '<button class="modal-close-btn" onclick="document.getElementById(\'sampDayPopup\').remove()">✕</button></div><div class="modal-body" id="sampDayPopupBody" style="padding:14px 18px;max-height:70vh;overflow:auto;"><div style="color:#94a3b8;text-align:center;padding:18px;">加载中…</div></div></div>';
+            overlay.innerHTML = '<div class="modal-container" style="max-width:900px;"><div class="modal-header">🧪 抽检量明细 · ' + escapeHtml(date) + '<button class="modal-close-btn" onclick="document.getElementById(\'sampDayPopup\').remove()">✕</button></div><div class="modal-body" id="sampDayPopupBody" style="padding:14px 18px;max-height:70vh;overflow:auto;"><div style="color:#94a3b8;text-align:center;padding:18px;">加载中…</div></div></div>';
             document.body.appendChild(overlay);
             _smpSupabaseGetKeys([SAMPLING_CLOUD_PREFIX + date]).then(function(rows) {
                 var v = rows[SAMPLING_CLOUD_PREFIX + date];
                 var body = document.getElementById('sampDayPopupBody');
                 if (!body) return;
                 if (!v) { body.innerHTML = '<div style="color:#c0392b;padding:12px;">云端没有这一天的数据</div>'; return; }
-                var html = _sampDetailSection('线上抽检', v.online) + _sampDetailSection('实物抽检', v.physical);
+                var html = _sampDayDetailHtml(v);
                 body.innerHTML = html || '<div style="color:#94a3b8;padding:12px;">当天无数据</div>';
             }).catch(function(e) {
                 var body = document.getElementById('sampDayPopupBody');
