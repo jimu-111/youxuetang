@@ -330,24 +330,62 @@ function fmtDate(d) {
 // 读一个 sheet 某段的 A/B/F 三列，返回 [[A,B,F], ...]（下标 0=日期 1=站点 2=初审人）
 async function fetchSheetCols(sheetId, startRow, endRow) {
   const endPart = (endRow === null || endRow === undefined) ? '' : String(endRow);
+  // A 日期 / B 站点 / D 业务方 / E 业务线 / F 初审人 / G 抽检人
   const ranges = sheetId + '!A' + startRow + ':A' + endPart + ',' +
                  sheetId + '!B' + startRow + ':B' + endPart + ',' +
-                 sheetId + '!F' + startRow + ':F' + endPart;
+                 sheetId + '!D' + startRow + ':D' + endPart + ',' +
+                 sheetId + '!E' + startRow + ':E' + endPart + ',' +
+                 sheetId + '!F' + startRow + ':F' + endPart + ',' +
+                 sheetId + '!G' + startRow + ':G' + endPart;
   const r = await api('/sheets/v2/spreadsheets/' + SHEET_TOKEN + '/values_batch_get?ranges=' + encodeURIComponent(ranges));
   const vrs = (r.json && r.json.data && r.json.data.valueRanges) || [];
-  if (vrs.length < 3) throw new Error('多范围返回不完整: ' + JSON.stringify(vrs).slice(0, 200));
-  const A = vrs[0].values || [], B = vrs[1].values || [], F = vrs[2].values || [];
-  const n = Math.max(A.length, B.length, F.length);
+  if (vrs.length < 6) throw new Error('多范围返回不完整: ' + JSON.stringify(vrs).slice(0, 200));
+  const cols = vrs.map(v => v.values || []);
+  const n = Math.max.apply(null, cols.map(c => c.length));
   const rows = [];
   for (let i = 0; i < n; i++) {
-    rows.push([A[i] ? A[i][0] : null, B[i] ? B[i][0] : null, F[i] ? F[i][0] : null]);
+    rows.push(cols.map(c => (c[i] && c[i].length) ? c[i][0] : null));
   }
   return rows;
 }
 
 function rowEmpty(r) {
   if (!r) return true;
-  return cellText(r[0]) === '' && cellText(r[1]) === '' && cellText(r[2]) === '';
+  for (let i = 0; i < 6; i++) if (cellText(r[i]) !== '') return false;
+  return true;
+}
+
+// ---- D 业务方 / E 业务线 / G 抽检人 维度（按 站点|业务方|业务线|初审人|抽检人 组合计数）----
+function dimsFromMap(dimMaps, ds) {
+  const out = { online: { combos: [] }, physical: { combos: [] } };
+  ['online', 'physical'].forEach(tp => {
+    const m = dimMaps && dimMaps[ds + '|' + tp];
+    if (!m) return;
+    out[tp].combos = Object.keys(m).sort().map(k => m[k].t.concat([m[k].n]));
+  });
+  return out;
+}
+function combosToMap(combos) {
+  const m = {};
+  (combos || []).forEach(x => {
+    if (!Array.isArray(x) || x.length < 6) return;
+    const t = x.slice(0, 5).map(v => String(v == null ? '' : v));
+    const k = t.join('\u0001');
+    const cnt = Number(x[5]) || 0;
+    if (!cnt) return;
+    if (m[k]) m[k].n += cnt; else m[k] = { t: t, n: cnt };
+  });
+  return m;
+}
+function mergeDimsArrays(a, b) {
+  const out = { online: { combos: [] }, physical: { combos: [] } };
+  ['online', 'physical'].forEach(tp => {
+    const m = combosToMap((a && a[tp] && a[tp].combos) || []);
+    const m2 = combosToMap((b && b[tp] && b[tp].combos) || []);
+    Object.keys(m2).forEach(k => { if (m[k]) m[k].n += m2[k].n; else m[k] = m2[k]; });
+    out[tp].combos = Object.keys(m).sort().map(k => m[k].t.concat([m[k].n]));
+  });
+  return out;
 }
 
 async function getSheetRowCount(sheetId) {
@@ -389,7 +427,7 @@ function ensureDay(days, ds) {
 // 把一段行合并进 days 与 indexByDate；startRowNo = 第一行在表里的行号
 let unparsedDateCount = 0;
 const unparsedDateSamples = [];
-function aggregateRows(sheetKey, rows, startRowNo, days, indexByDate) {
+function aggregateRows(sheetKey, rows, startRowNo, days, indexByDate, dimMaps) {
   let cnt = 0;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
@@ -405,10 +443,21 @@ function aggregateRows(sheetKey, rows, startRowNo, days, indexByDate) {
     const ds = fmtDate(d);
     const day = ensureDay(days, ds);
     const site = cellText(r[1]);
-    const name = cellText(r[2]);   // 空名（F 列为空）照样计数，key 用 ''
+    const biz = cellText(r[2]);       // D 业务方
+    const line = cellText(r[3]);      // E 业务线
+    const name = cellText(r[4]);      // F 初审人（空名照样计数，key 用 ''）
+    const sampler = cellText(r[5]);   // G 抽检人
     const bucket = day[sheetKey];
     if (!bucket[site]) bucket[site] = {};
     bucket[site][name] = (bucket[site][name] || 0) + 1;
+    if (dimMaps) {
+      const dk = ds + '|' + sheetKey;
+      if (!dimMaps[dk]) dimMaps[dk] = {};
+      const t = [site, biz, line, name, sampler];
+      const tk = t.join('\u0001');
+      if (dimMaps[dk][tk]) dimMaps[dk][tk].n++;
+      else dimMaps[dk][tk] = { t: t, n: 1 };
+    }
     cnt++;
     const rowNo = startRowNo + i;
     let e = indexByDate[ds];
@@ -434,7 +483,7 @@ function dayTotals(day) {
 
 // 稳定签名（站点/人名排序后再 stringify），用于比较云端与飞书是否一致
 function daySig(day) {
-  const o = { online: {}, physical: {} };
+  const o = { online: {}, physical: {}, dims: { online: [], physical: [] } };
   ['online', 'physical'].forEach(tp => {
     const m = (day && day[tp]) || {};
     Object.keys(m).sort().forEach(site => {
@@ -443,6 +492,12 @@ function daySig(day) {
       Object.keys(pm).sort().forEach(n => { const v = Number(pm[n]) || 0; if (v) out[n] = v; });
       if (Object.keys(out).length) o[tp][site] = out;
     });
+    const dims = (day && day.dims) || {};
+    const combos = (dims[tp] && dims[tp].combos) || [];
+    o.dims[tp] = combos.map(x => {
+      if (!Array.isArray(x)) return '';
+      return x.slice(0, 5).map(v => String(v == null ? '' : v)).join('\u0001') + '=' + (Number(x[5]) || 0);
+    }).filter(Boolean).sort();
   });
   return JSON.stringify(o);
 }
@@ -456,6 +511,7 @@ function mergeDay(dst, src) {
       Object.keys(pm).forEach(n => { dst[tp][site][n] = (dst[tp][site][n] || 0) + (Number(pm[n]) || 0); });
     });
   });
+  if ((src && src.dims) || dst.dims) dst.dims = mergeDimsArrays(dst.dims, src && src.dims);
   return dst;
 }
 
@@ -501,7 +557,9 @@ async function pool(items, n, worker) {
 // ---------------- 写云端 ----------------
 async function writeDay(ds, day) {
   if (DRY_RUN) return;
-  await supabaseUpsert(DAY_PREFIX + ds, JSON.stringify({ date: ds, online: day.online || {}, physical: day.physical || {} }));
+  const obj = { date: ds, online: day.online || {}, physical: day.physical || {} };
+  if (day.dims) obj.dims = day.dims;
+  await supabaseUpsert(DAY_PREFIX + ds, JSON.stringify(obj));
 }
 async function writeIndex(idx) {
   if (DRY_RUN) return;
@@ -510,10 +568,11 @@ async function writeIndex(idx) {
 
 // ---------------- 全量同步 / 每周校准 ----------------
 async function runFull(isVerify) {
-  console.log('📖 全量读取两张抽检数据源表（仅 A 日期 / B 站点 / F 初审人 三列）…');
+  console.log('📖 全量读取两张抽检数据源表（A 日期 / B 站点 / D 业务方 / E 业务线 / F 初审人 / G 抽检人）…');
   const t0 = Date.now();
   const days = {};
   const indexByDate = {};
+  const dimMaps = {};
   const lastRows = { online: 0, physical: 0 };
   const counts = {};
   for (const sh of SHEETS) {
@@ -521,13 +580,15 @@ async function runFull(isVerify) {
     console.log('  ⏳ ' + sh.name + '表（表元信息行数 ' + (rc || '未知') + '）…');
     const rows = await readSheetFrom(sh.id, 1, rc);
     lastRows[sh.key] = rows.length;
-    counts[sh.key] = aggregateRows(sh.key, rows, 1, days, indexByDate);
+    counts[sh.key] = aggregateRows(sh.key, rows, 1, days, indexByDate, dimMaps);
     console.log('  ✅ ' + sh.name + '表读取 ' + rows.length + ' 行（最后数据行 ' + rows.length + '），有效抽检记录 ' + counts[sh.key] + ' 条');
   }
   if (unparsedDateCount) console.log('  ⚠️ 有 ' + unparsedDateCount + ' 行日期无法解析（已跳过），样例：' + unparsedDateSamples.join(' | '));
   const dates = Object.keys(days).sort();
   if (!dates.length) throw new Error('两张表都没解析出任何有效日期，中止（不写云端）');
-  console.log('📊 全量汇总：' + dates.length + ' 天（' + dates[0] + ' ~ ' + dates[dates.length - 1] + '），线上 ' + counts.online + ' 条，实物 ' + counts.physical + ' 条，耗时 ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
+  let comboTotal = 0;
+  dates.forEach(ds => { days[ds].dims = dimsFromMap(dimMaps, ds); comboTotal += days[ds].dims.online.combos.length + days[ds].dims.physical.combos.length; });
+  console.log('📊 全量汇总：' + dates.length + ' 天（' + dates[0] + ' ~ ' + dates[dates.length - 1] + '），线上 ' + counts.online + ' 条，实物 ' + counts.physical + ' 条；D/E/G 维度组合 ' + comboTotal + ' 条（平均每天 ' + (comboTotal / dates.length).toFixed(1) + ' 条），耗时 ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
 
   const existingRaw = await supabaseGet(INDEX_KEY);
   let existingIdx = null;
@@ -554,7 +615,7 @@ async function runFull(isVerify) {
     if (!cloud) { added.push(ds); changed.push(ds); return; }
     if (daySig(cloud) !== daySig(days[ds])) { changed.push(ds); }
   });
-  const removed = existingDates.filter(ds => !days[ds] && daySig(existingDays[ds]) !== '{"online":{},"physical":{}}');
+  const removed = existingDates.filter(ds => !days[ds] && daySig(existingDays[ds]) !== daySig({ online: {}, physical: {} }));
 
   const newIndex = buildIndex(days, indexByDate, lastRows, existingIdx);
 
@@ -625,6 +686,7 @@ async function runIncremental() {
 
   const tailDays = {};
   const tailIndex = {};
+  const dimMaps = {};
   const newLast = { online: lastRows.online, physical: lastRows.physical };
   let totalNewRows = 0;
   for (const sh of SHEETS) {
@@ -633,7 +695,7 @@ async function runIncremental() {
     const rows = await readSheetFrom(sh.id, startRow, null);
     console.log('  ✅ ' + sh.name + '表新增 ' + rows.length + ' 行');
     if (rows.length) {
-      const cnt = aggregateRows(sh.key, rows, startRow, tailDays, tailIndex);
+      const cnt = aggregateRows(sh.key, rows, startRow, tailDays, tailIndex, dimMaps);
       console.log('     有效抽检记录 ' + cnt + ' 条，涉及日期 ' + Object.keys(tailDays).length + ' 天');
     }
     newLast[sh.key] = startRow - 1 + rows.length;
@@ -657,8 +719,12 @@ async function runIncremental() {
   }
   const mergedDays = {};
   touched.forEach(ds => {
-    const base = existing[ds] && existing[ds].online !== undefined ? { date: ds, online: existing[ds].online || {}, physical: existing[ds].physical || {} } : { date: ds, online: {}, physical: {} };
+    const src = existing[ds];
+    const base = src && src.online !== undefined
+      ? { date: ds, online: src.online || {}, physical: src.physical || {}, dims: src.dims || null }
+      : { date: ds, online: {}, physical: {}, dims: null };
     mergeDay(base, tailDays[ds]);
+    base.dims = mergeDimsArrays(base.dims, dimsFromMap(dimMaps, ds));
     mergedDays[ds] = base;
   });
 
