@@ -1,0 +1,44 @@
+name: 抽检量每周校验校准
+
+# 2026-12-17 建。
+# 每周日 11:00（北京 = UTC 3:00）全量重读飞书抽检数据源两张表，与云端日键/索引逐天对比：
+#   - 云端缺的日期 → 用飞书补录；
+#   - 数量不一致 → 用飞书数据覆盖；
+#   - 云端多出的非零日期 → 清零；
+#   - 索引（每天汇总数 + 行号区间 + lastRow）整份按飞书重建；
+#   - 写后回读核对；结果发飞书卡片（一致=绿卡，已校准=橙卡）。
+# 准点靠 Cloudflare Worker「feishu-proxy」的闹钟（0 3 * * SUN）；下面 schedule 兜底。
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 0"   # 北京周日 11:00（UTC 周日 3:00）
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: sampling-verify
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 读飞书 → 校验并校准云端抽检量
+        id: samplingverify
+        run: node sampling-daily-sync.js --verify
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+
+      - name: 校验失败告警（飞书）
+        if: steps.samplingverify.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          node sampling-daily-sync.js --alert-only "⚠️ **抽检量每周校验未完成**（脚本异常退出，详见运行日志）。云端抽检量可能仍有不一致，请手动重跑一次「抽检量每周校验校准」。"
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}

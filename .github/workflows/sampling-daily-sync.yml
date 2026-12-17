@@ -1,0 +1,50 @@
+name: 抽检量每日云端同步
+
+# 2026-12-17 建。
+# 每天 9:30（北京 = UTC 1:30）读飞书抽检数据源两张表（线上 HC6Mm6 / 实物 HIkyyf，仅 A 日期 / B 站点 / F 初审人三列），
+# 增量写入 Supabase：日键 feishu_sampling_YYYY-MM-DD + 轻量索引 feishu_sampling_index。
+# 准点靠 Cloudflare Worker「feishu-proxy」的闹钟（30 1 * * *）替人按「Run workflow」；
+# 下面的 GitHub 自带 schedule 保留当兜底（可能延迟，但重复跑是安全的）。
+#
+# 手动触发可勾 full 跑一次全量重建（首次建库 / 手动修复用）。
+
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: '全量重建（首次建库/手动修复）'
+        default: 'false'
+  schedule:
+    - cron: "30 1 * * *"   # 北京每天 9:30（UTC 1:30）
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: sampling-sync
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # 不需要装任何依赖：脚本只用 Node 自带的 https/fs/path
+      - name: 读飞书抽检数据源 → 同步云端抽检量
+        id: samplingsync
+        run: node sampling-daily-sync.js
+        env:
+          FULL: ${{ github.event.inputs.full || 'false' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+
+      # 失败告警：同步悄悄停掉的话，页面选到缺失日期会临时去飞书补拉，但仍要知道云端任务挂了
+      - name: 同步失败告警（飞书）
+        if: steps.samplingsync.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          node sampling-daily-sync.js --alert-only "⚠️ **抽检量每日同步未完成**（脚本异常退出，详见运行日志）。云端抽检量没有更新，页面缺的日期会在分析时临时从飞书补拉。常见原因：飞书表读不到/没权限、云端读写失败。"
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
