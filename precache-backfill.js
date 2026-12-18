@@ -50,6 +50,16 @@ function collectCaseTokens(cases) {
     return [...set];
 }
 
+// 培训案例题库（trainingQuestionBankData.sets[].questions[]）：审核生成的题也会带照片
+function collectTrainingBankTokens(tb) {
+    const set = new Set();
+    ((tb && tb.sets) || []).forEach(st => (st.questions || []).forEach(q => {
+        [q.images, q.analysisImages, q.optionImages].forEach(arr => (arr || []).forEach(t => { if (typeof t === 'string') set.add(t); }));
+        (q.options || []).forEach(o => (o.images || []).forEach(t => { if (typeof t === 'string') set.add(t); }));
+    }));
+    return [...set];
+}
+
 async function getTenantToken() {
     if (!APP_SECRET) throw new Error('缺少 FEISHU_APP_SECRET 环境变量');
     const j = await httpJson('https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal', {
@@ -64,10 +74,12 @@ async function getTenantToken() {
     console.log('=== 图片预转存补量 ' + new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + ' ===');
     const bank = await supaGet('questionBankData');
     const cases = await supaGet('manualCases');
+    const trainingBank = await supaGet('trainingQuestionBankData');
     const bankTokens = collectBankTokens(bank);
     const caseTokens = collectCaseTokens(cases);
-    const tokens = [...new Set([...bankTokens, ...caseTokens])];
-    console.log('题库图片 ' + bankTokens.length + '，案例图片 ' + caseTokens.length + '，去重合计 ' + tokens.length);
+    const trainingTokens = collectTrainingBankTokens(trainingBank);
+    const tokens = [...new Set([...bankTokens, ...caseTokens, ...trainingTokens])];
+    console.log('题库图片 ' + bankTokens.length + '，案例图片 ' + caseTokens.length + '，培训案例题库图片 ' + trainingTokens.length + '，去重合计 ' + tokens.length);
     if (!tokens.length) { console.log('没有图片 token，结束'); return; }
     const tenant = await getTenantToken();
     const r = await precacheImages(tokens, {
