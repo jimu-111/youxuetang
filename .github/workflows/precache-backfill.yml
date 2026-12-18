@@ -14,8 +14,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: 安装 sharp（压缩到 900px JPEG 80%）
-        run: npm install sharp --no-save
+      - name: 安装 sharp + heic-convert（压缩到 900px JPEG 80%）
+        run: npm install sharp heic-convert --no-save
       - name: 补量
         run: node precache-backfill.js
         env:
