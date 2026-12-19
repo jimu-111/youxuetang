@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261218.1">
+    <meta name="yxt-ver" content="20261219.1">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -4280,8 +4280,8 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li><b>2026-12-14（档案/启动）：</b>档案馆旧学员保持 5 阶段，点模块可看各阶段详细（含正式判责每周人效/失误/出勤/准确率、记录链接可点），成长看板旧学员用 5 阶段；首页启动瘦身：questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index 改按需，去掉题库自愈、判责量、学习地图、失误看板的启动预拉；考试做题页改一题一页（进度/已答计数 + 上一题/下一题，最后一题提交）；功能与权限页补 8 条控制台应急命令（游客只可见 1–4，管理员可见全部，第 8 条标危险）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li><li><b>2026-12-17：</b>数据分析「B. 初审失误对比（多期对比）」初审准确率恢复自动计算：(按站点过滤的判责量 − 本期失误量) ÷ 判责量 × 100%，失误量取本次飞书三张失误表（全部来源），上期趋势同算法；人员名单与站点归属不再写死，按管理后台「人员管理」；离职人员选定周期有数据或包含在职期间仍显示，已离职后才隐藏（刘锐补记 2026-11-30 离职、站点成都）；C. 抽检数据汇总加拉取进度条并合并重复拉取；抽检量改走本地增量缓存 + 复用 mEiT35 原始行，不再整表拉线上/实物两张十余万行大表；抽检量增加云端按天同步（每天 9:30，日键 feishu_sampling_YYYY-MM-DD + 索引 feishu_sampling_index，首次全量 2026-01-01 起共 316 天），页面选周期先读云端、缺的日期（含今天）只从飞书尾部增量补拉并回写云端，补拉失败显示已有数据并提示缺几天；每周日 11:00 全量校验并校准；7 月前抽检数据源无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容序列号/斜杠/中文/8位/美式/两位年/全角等格式；管理后台新增「抽检量同步」卡片与记录页（最新日期/天数/总条数、按年/月/日折叠看每天线上/实物/合计/行号区间、日期搜索、点日期看站点/初审人明细、刷新索引）；云端抽检量日键新增 D 业务方 / E 业务线 / G 抽检人维度（dims 组合计数，空值存空串，已全量重建 316 天）；抽检量同步记录点日期弹窗新增「业务方」「业务线」「抽检人」三张汇总小表。</li><li><b>2026-12-18：</b>修复图片预转存补量一直补不完：Cloudflare KV 列表单次最多返回 1000 个 key（/data/list 未翻页），被截断后排在后面的 843 张已有图每天被当成缺失重复重传 600 张；改为列表满 1000 时未列出的 token 逐个 GET 确认，并加 HEIC 兜底（heic-convert 转 JPEG 再压 900px）。实际只缺 32 张；另把培训案例题库（154 张图、缺 68 张）也纳入每天补量，共缺 100 张，修复上传后次日 10:00 自动补完。</li></ul>
-<div class="ym-note">最后核对：2026-12-18 · 适用版本：20261218.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<ul><li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li><b>2026-12-14（档案/启动）：</b>档案馆旧学员保持 5 阶段，点模块可看各阶段详细（含正式判责每周人效/失误/出勤/准确率、记录链接可点），成长看板旧学员用 5 阶段；首页启动瘦身：questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index 改按需，去掉题库自愈、判责量、学习地图、失误看板的启动预拉；考试做题页改一题一页（进度/已答计数 + 上一题/下一题，最后一题提交）；功能与权限页补 8 条控制台应急命令（游客只可见 1–4，管理员可见全部，第 8 条标危险）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li><li><b>2026-12-17：</b>数据分析「B. 初审失误对比（多期对比）」初审准确率恢复自动计算：(按站点过滤的判责量 − 本期失误量) ÷ 判责量 × 100%，失误量取本次飞书三张失误表（全部来源），上期趋势同算法；人员名单与站点归属不再写死，按管理后台「人员管理」；离职人员选定周期有数据或包含在职期间仍显示，已离职后才隐藏（刘锐补记 2026-11-30 离职、站点成都）；C. 抽检数据汇总加拉取进度条并合并重复拉取；抽检量改走本地增量缓存 + 复用 mEiT35 原始行，不再整表拉线上/实物两张十余万行大表；抽检量增加云端按天同步（每天 9:30，日键 feishu_sampling_YYYY-MM-DD + 索引 feishu_sampling_index，首次全量 2026-01-01 起共 316 天），页面选周期先读云端、缺的日期（含今天）只从飞书尾部增量补拉并回写云端，补拉失败显示已有数据并提示缺几天；每周日 11:00 全量校验并校准；7 月前抽检数据源无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容序列号/斜杠/中文/8位/美式/两位年/全角等格式；管理后台新增「抽检量同步」卡片与记录页（最新日期/天数/总条数、按年/月/日折叠看每天线上/实物/合计/行号区间、日期搜索、点日期看站点/初审人明细、刷新索引）；云端抽检量日键新增 D 业务方 / E 业务线 / G 抽检人维度（dims 组合计数，空值存空串，已全量重建 316 天）；抽检量同步记录点日期弹窗新增「业务方」「业务线」「抽检人」三张汇总小表。</li><li><b>2026-12-18：</b>修复图片预转存补量一直补不完：Cloudflare KV 列表单次最多返回 1000 个 key（/data/list 未翻页），被截断后排在后面的 843 张已有图每天被当成缺失重复重传 600 张；改为列表满 1000 时未列出的 token 逐个 GET 确认，并加 HEIC 兜底（heic-convert 转 JPEG 再压 900px）。实际只缺 32 张；另把培训案例题库（154 张图、缺 68 张）也纳入每天补量，共缺 100 张，修复上传后次日 10:00 自动补完。</li><li><b>2026-12-19：</b>案例库「生成培训案例考题」改为手动点击时调用 DeepSeek 出题（走 Pages 接口 /api/rest/tq-generate，默认 model deepseek-chat；失败/超时/题目不够自动退回原规则生成；草稿页头显示 AI 出题/规则生成；用量记 question）；草稿审核页每张题目图/解析图右上角加 ✕ 可删除，删掉后剩余第 1 张自动顶替，全删则入库不带图。</li></ul>
+<div class="ym-note">最后核对：2026-12-19 · 适用版本：20261219.1。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4315,7 +4315,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261218.1 · 最后核对 2026-12-18</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261219.1 · 最后核对 2026-12-19</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4360,17 +4360,19 @@ location.reload();</pre>
     // ==================== 优学堂变动树（2026-12-06）====================
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
-      {date:'2026-12-18', type:'修复', module:'图片转存', title:'修复图片补量永远补不完（KV 列表 1000 条截断）', detail:'Cloudflare KV list 单次最多返回 1000 个 key（yxt-feishu.pages.dev 的 /data/list 未翻页），precache-media.js 把截断列表当全集 → 排在 1000 名之后的 843 张已有图片每天被当成缺失，每天重复重传 600 张、进度永远不减少。改为列表满 1000 时未列出的 token 逐个 GET /data?key= 确认；另加 HEIC 兜底（sharp 解不了时 heic-convert 转 JPEG 再压 900px）；precache-backfill workflow 安装 sharp+heic-convert。实际只缺 32 张（题库 32 / 案例 0，其中 1 张 HEIC）；另把培训案例题库 trainingQuestionBankData（154 张图，其中 68 张缺 KV）也纳入每天补量（原脚本没扫它），合计缺 100 张。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗只给站点标题栏上色', detail:'去掉站点分块的整块底色，改成只有站点标题栏（如「成都 · 370（线上… · 实物…）」）带站点色（成都浅绿 / 青岛浅蓝 / 深圳浅黄 / 郑州浅灰）；表格表头恢复浅灰 #f8fafc，合计行浅黄 #fff7e5，表格区域白底。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗加完整表格线', detail:'抽检量明细弹窗的表格补上横竖网格线（表头 #cbd5e1、单元格 #cfd8e3、合计行保留顶部橙色粗线），看起来不乱。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗站点底色区分', detail:'抽检量明细弹窗里站点分块底色区分：成都浅绿 #e3f6ea / 青岛浅蓝 #e4efff / 深圳浅黄 #fdf1cc / 郑州浅灰 #eef2f7（其它站点用站点配置色兜底）；表头与合计行半透明白底叠加。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗改版：六列等宽居中 + 站点合计', detail:'点日期弹窗按站点分组，每个初审人一行；六列等宽（16.66%）且水平+垂直居中：初审人 / 业务方 / 业务线 / 抽检人 / 数量（线上、实物两行） / 合计；业务方/业务线/抽检人一行一个带数量、降序；站点标题显示 站点 · 总数（线上：x · 实物：y）；每个站点底部加居中合计行：线上/实物/总计、共 N 人（初审人数）、各抽检人分别抽了多少。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量同步记录明细加业务方/业务线/抽检人', detail:'管理后台「抽检量同步记录」点日期弹出的当天明细里：线上/实物两个分块在原有「站点→初审人」列表下方新增「业务方」「业务线」「抽检人」三张汇总小表（空值显示未填…），数据来自云端日键 dims.combos。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'更新', module:'抽检量', title:'云端抽检量加存 D 业务方 / E 业务线 / G 抽检人', detail:'云端日键新增 dims 字段：按「站点|业务方|业务线|初审人|抽检人」组合计数（dims.online / dims.physical 的 combos 数组），7 月前为空的字段存空串；已全量重建 316 天（共 27,933 条组合，全部日键约 1.04MB）；页面尾部补拉与回写改读 6 列并合并 dims，不会覆盖丢失；本次暂不在页面展示，后续有需求再用。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'新增', module:'管理后台', title:'新增「抽检量同步」卡片与记录页', detail:'照判责量同步：卡片显示最新同步日期 + 天数/总条数（按距今天数变色）；点开显示最后同步时间、覆盖范围、线上/实物/合计条数、飞书最后行号；按年/月/日折叠树展示每天线上/实物/合计与行号区间，支持日期搜索；点日期弹窗看当天按站点/初审人明细（7 月前未填初审人显示「未填初审人」）；「刷新索引」重新读云端 feishu_sampling_index。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'更新', module:'数据分析', title:'抽检量改读云端，缺的日期从飞书补拉并回写', detail:'C. 抽检数据汇总 与 模块3 抽检覆盖率 优先读云端日键 feishu_sampling_YYYY-MM-DD；选定周期内云端缺的日期（含今天）只从飞书尾部增量拉 A/B/F 并回写云端日键+索引；云端/本机缓存都不可用时才回退整表；补拉失败时显示云端已有数据并提示缺几天；7 月前 F 列无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容多种格式（序列号/斜杠/点/中文/8位/美式/两位年/全角）；启动整表同步排除 feishu_sampling_*。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'新增', module:'抽检量', title:'抽检量云端每日同步（9:30）+ 每周校验校准', detail:'新增 sampling-daily-sync.js + 两个 workflow（sampling-daily-sync.yml 每天 9:30、sampling-weekly-verify.yml 每周日 11:00），Cloudflare 闹钟加 cron 30 1 * * *（每天 9:30 北京）与 0 3 * * SUN（周日 11:00 北京）；飞书抽检数据源线上/实物按 A/B/F 三列汇总到云端日键 + 索引 feishu_sampling_index（含每天行号区间/lastRow）；已全量建库 2026-01-01~12-17 共 316 天（线上 92,809 / 实物 167,800）；每日增量（只拉新增行，同一天追加会合并）；每周全量校验，不一致自动按飞书覆盖/清零/重建索引并回读核对，结果发飞书卡片；失败发告警卡。', version:'20261218.1', status:'local'},
-      {date:'2026-12-17', type:'优化', module:'数据分析', title:'C. 抽检数据汇总抽检量改走增量缓存（秒开）', detail:'C 卡抽检量不再整表拉线上/实物抽检表（实测 93,900 / 169,235 行 × 20 列，慢就慢在这里）：改用本地抽检缓存（feishuSamplingCacheV4，增量拉新增行）按日/周聚合，分析刚刷新的缓存直接复用；mEiT35 原始行由分析主流程顺手缓存复用；refreshFeishuSamplingCache 并发合并同一 Promise；抽检量站点筛选改为按站点配置动态判断全选。', version:'20261218.1', status:'local'},
+      {date:'2026-12-19', type:'更新', module:'案例库', title:'草稿审核页图片可点 ✕ 删除', detail:'「生成培训案例考题」审核草稿里，每张题目图/解析图右上角加 ✕ 按钮，点了就从草稿里删掉该图（先收集当前编辑内容再重画，不丢改动）；入库仍只带第 1 张，删掉首张后剩余自动顶替，全删则入库不带图。手动生成和 ?trainreview 自动草稿共用同一审核页。', version:'20261219.1', status:'local'},
+      {date:'2026-12-19', type:'新增', module:'案例库', title:'案例库「生成培训案例考题」改 AI 出题（DeepSeek）', detail:'仅手动点击「生成培训案例考题」时调用：页面 POST https://yxt-feishu.pages.dev/api/rest/tq-generate（Pages worker 调 DeepSeek deepseek-chat，默认模型，只用问题描述+正确方向、不碰失误类别，目标 10 题 5~10，输出判断/单选/多选+选项+答案+解析+来源质检码，服务端校验清洗）；失败/超时/题目少于 5 题自动退回原规则版；图片仍按来源质检码从案例带；审核页头显示「AI 出题/规则生成」；AI 用量按 purpose=question 记账。case-sync 自动草稿仍用规则版不变。', version:'20261219.1', status:'local'},
+      {date:'2026-12-18', type:'修复', module:'图片转存', title:'修复图片补量永远补不完（KV 列表 1000 条截断）', detail:'Cloudflare KV list 单次最多返回 1000 个 key（yxt-feishu.pages.dev 的 /data/list 未翻页），precache-media.js 把截断列表当全集 → 排在 1000 名之后的 843 张已有图片每天被当成缺失，每天重复重传 600 张、进度永远不减少。改为列表满 1000 时未列出的 token 逐个 GET /data?key= 确认；另加 HEIC 兜底（sharp 解不了时 heic-convert 转 JPEG 再压 900px）；precache-backfill workflow 安装 sharp+heic-convert。实际只缺 32 张（题库 32 / 案例 0，其中 1 张 HEIC）；另把培训案例题库 trainingQuestionBankData（154 张图，其中 68 张缺 KV）也纳入每天补量（原脚本没扫它），合计缺 100 张。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗只给站点标题栏上色', detail:'去掉站点分块的整块底色，改成只有站点标题栏（如「成都 · 370（线上… · 实物…）」）带站点色（成都浅绿 / 青岛浅蓝 / 深圳浅黄 / 郑州浅灰）；表格表头恢复浅灰 #f8fafc，合计行浅黄 #fff7e5，表格区域白底。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗加完整表格线', detail:'抽检量明细弹窗的表格补上横竖网格线（表头 #cbd5e1、单元格 #cfd8e3、合计行保留顶部橙色粗线），看起来不乱。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗站点底色区分', detail:'抽检量明细弹窗里站点分块底色区分：成都浅绿 #e3f6ea / 青岛浅蓝 #e4efff / 深圳浅黄 #fdf1cc / 郑州浅灰 #eef2f7（其它站点用站点配置色兜底）；表头与合计行半透明白底叠加。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量明细弹窗改版：六列等宽居中 + 站点合计', detail:'点日期弹窗按站点分组，每个初审人一行；六列等宽（16.66%）且水平+垂直居中：初审人 / 业务方 / 业务线 / 抽检人 / 数量（线上、实物两行） / 合计；业务方/业务线/抽检人一行一个带数量、降序；站点标题显示 站点 · 总数（线上：x · 实物：y）；每个站点底部加居中合计行：线上/实物/总计、共 N 人（初审人数）、各抽检人分别抽了多少。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'管理后台', title:'抽检量同步记录明细加业务方/业务线/抽检人', detail:'管理后台「抽检量同步记录」点日期弹出的当天明细里：线上/实物两个分块在原有「站点→初审人」列表下方新增「业务方」「业务线」「抽检人」三张汇总小表（空值显示未填…），数据来自云端日键 dims.combos。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'抽检量', title:'云端抽检量加存 D 业务方 / E 业务线 / G 抽检人', detail:'云端日键新增 dims 字段：按「站点|业务方|业务线|初审人|抽检人」组合计数（dims.online / dims.physical 的 combos 数组），7 月前为空的字段存空串；已全量重建 316 天（共 27,933 条组合，全部日键约 1.04MB）；页面尾部补拉与回写改读 6 列并合并 dims，不会覆盖丢失；本次暂不在页面展示，后续有需求再用。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'新增', module:'管理后台', title:'新增「抽检量同步」卡片与记录页', detail:'照判责量同步：卡片显示最新同步日期 + 天数/总条数（按距今天数变色）；点开显示最后同步时间、覆盖范围、线上/实物/合计条数、飞书最后行号；按年/月/日折叠树展示每天线上/实物/合计与行号区间，支持日期搜索；点日期弹窗看当天按站点/初审人明细（7 月前未填初审人显示「未填初审人」）；「刷新索引」重新读云端 feishu_sampling_index。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'更新', module:'数据分析', title:'抽检量改读云端，缺的日期从飞书补拉并回写', detail:'C. 抽检数据汇总 与 模块3 抽检覆盖率 优先读云端日键 feishu_sampling_YYYY-MM-DD；选定周期内云端缺的日期（含今天）只从飞书尾部增量拉 A/B/F 并回写云端日键+索引；云端/本机缓存都不可用时才回退整表；补拉失败时显示云端已有数据并提示缺几天；7 月前 F 列无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容多种格式（序列号/斜杠/点/中文/8位/美式/两位年/全角）；启动整表同步排除 feishu_sampling_*。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'新增', module:'抽检量', title:'抽检量云端每日同步（9:30）+ 每周校验校准', detail:'新增 sampling-daily-sync.js + 两个 workflow（sampling-daily-sync.yml 每天 9:30、sampling-weekly-verify.yml 每周日 11:00），Cloudflare 闹钟加 cron 30 1 * * *（每天 9:30 北京）与 0 3 * * SUN（周日 11:00 北京）；飞书抽检数据源线上/实物按 A/B/F 三列汇总到云端日键 + 索引 feishu_sampling_index（含每天行号区间/lastRow）；已全量建库 2026-01-01~12-17 共 316 天（线上 92,809 / 实物 167,800）；每日增量（只拉新增行，同一天追加会合并）；每周全量校验，不一致自动按飞书覆盖/清零/重建索引并回读核对，结果发飞书卡片；失败发告警卡。', version:'20261219.1', status:'local'},
+      {date:'2026-12-17', type:'优化', module:'数据分析', title:'C. 抽检数据汇总抽检量改走增量缓存（秒开）', detail:'C 卡抽检量不再整表拉线上/实物抽检表（实测 93,900 / 169,235 行 × 20 列，慢就慢在这里）：改用本地抽检缓存（feishuSamplingCacheV4，增量拉新增行）按日/周聚合，分析刚刷新的缓存直接复用；mEiT35 原始行由分析主流程顺手缓存复用；refreshFeishuSamplingCache 并发合并同一 Promise；抽检量站点筛选改为按站点配置动态判断全选。', version:'20261219.1', status:'local'},
       {date:'2026-12-17', type:'新增', module:'数据分析', title:'C. 抽检数据汇总加拉取进度条', detail:'📊 抽检失误数据卡片顶部显示进度条和百分比：授权→线上/实物抽检表→抽检失误数据→失误类型占比→完成；同时合并重复拉取（线上/实物表、抽检失误表各只拉一次）。', version:'20261217.1', status:'local'},
       {date:'2026-12-17', type:'修复', module:'数据分析', title:'离职人员按选定周期显示', detail:'选定周期内有数据（失误或判责量）的离职人员照常显示；没数据时，区间包含在职期间（离职日期≥周期开始日）仍显示，选定区间开始时已离职才隐藏。刘锐补记离职日期 2026-11-30（最后有判责量那天）并留存站点成都。', version:'20261217.1', status:'local'},
       {date:'2026-12-17', type:'更新', module:'数据分析', title:'人员/站点归属改按后台人员管理', detail:'删除写死的默认人员名单和看板 _SITE_MAP；数据分析、抽检覆盖率、判责量树、失误看板、姓名修正的名单与站点归属一律以管理后台「人员管理」为准（本地+云端 adminPersonSiteMap），离职时站点留存 departedPersonSiteMap；全站判断按站点配置动态取，不再写死 3 个。', version:'20261217.1', status:'local'},
@@ -16729,9 +16731,64 @@ URL.revokeObjectURL(url);
         });
     }
 
+    // 2026-12-19：手动点「生成培训案例考题」时先调 Pages 上的 DeepSeek 接口；失败/超时/题数不够就自动退回原规则版
+    async function _tqAiGenerateDrafts(cases) {
+        try {
+            var payload = (cases || []).map(function(c) {
+                return { qcCode: String(c.qcCode || ''), issueDesc: _tqNorm(c.issueDesc), correctDir: _tqNorm(c.correctDir) };
+            });
+            var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            var timer = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 45000) : null;
+            var resp = await fetch('https://yxt-feishu.pages.dev/api/rest/tq-generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-yxt-secret': 'yxt-rest-2026' },
+                body: JSON.stringify({ cases: payload }),
+                signal: ctrl ? ctrl.signal : undefined
+            });
+            if (timer) clearTimeout(timer);
+            var j = await resp.json();
+            if (!j || !j.ok || !Array.isArray(j.questions) || !j.questions.length) return null;
+            var byQc = {};
+            (cases || []).forEach(function(c) { if (c.qcCode) byQc[String(c.qcCode)] = c; });
+            var stamp = Date.now();
+            var drafts = [];
+            j.questions.forEach(function(q, i) {
+                if (!q || ['judge', 'choice', 'multi'].indexOf(q.type) < 0) return;
+                var c = byQc[String(q.sourceQc || '')];
+                if (!c) return;
+                var im = _tqCaseImages(c);
+                drafts.push({
+                    tmpId: 'd' + i + '_' + stamp,
+                    type: q.type,
+                    question: String(q.question || '').trim(),
+                    options: q.type === 'judge' ? [{ key: 'A', text: '正确' }, { key: 'B', text: '错误' }] : (q.options || []).map(function(o, oi) { return { key: o.key || _tqLetter(oi), text: String(o.text || '') }; }),
+                    answer: String(q.answer || ''),
+                    explanation: String(q.explanation || ''),
+                    images: im.images, analysisImages: im.analysisImages,
+                    sourceQc: String(c.qcCode || '')
+                });
+            });
+            return drafts.length ? drafts : null;
+        } catch (e) {
+            console.warn('[培训出题] AI 调用失败，改用规则版：' + ((e && e.message) || e));
+            return null;
+        }
+    }
+
     async function _tqGenerateFromCases(cases, targetId) {
-        var drafts = _tqBuildDrafts(cases);
-        if (drafts.length === 0) {
+        var btn = document.getElementById('tqDraftBtn');
+        var oldBtnText = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ AI 出题中…'; }
+        var drafts = null;
+        var usedAi = false;
+        try {
+            drafts = await _tqAiGenerateDrafts(cases);
+            if (drafts && drafts.length >= TQ_MIN) usedAi = true;
+            else drafts = null;
+        } catch (e) { drafts = null; }
+        if (!drafts) drafts = _tqBuildDrafts(cases);
+        if (btn) { btn.disabled = false; btn.textContent = oldBtnText || '生成培训案例考题'; }
+        if (!drafts || drafts.length === 0) {
             alert('这批案例没有足够的「问题描述 + 正确方向」，无法生成题目。\n请检查案例内容，或换一批案例。');
             return;
         }
@@ -16739,6 +16796,8 @@ URL.revokeObjectURL(url);
             alert('只能生成 ' + drafts.length + ' 道有把握的题（少于 ' + TQ_MIN + ' 道）。\n建议多选几个案例，或检查案例的正确方向是否为空。');
             return;
         }
+        if (!usedAi && typeof showToast === 'function') showToast('AI 出题未成功，已用原规则版生成草稿', 'warning');
+        window._tqDraftSource = usedAi ? 'ai' : 'rule';
         window._tqDrafts = drafts;
         window._tqOriginalDrafts = JSON.parse(JSON.stringify(drafts));
         window._tqSourceCases = cases;
@@ -16752,7 +16811,7 @@ URL.revokeObjectURL(url);
         var defName = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + ' 培训';
         var html = '<div class="report-box" style="margin-bottom:16px;">' +
             '<div class="report-title">🎓 培训题库草稿 · 审核</div>' +
-            '<p style="font-size:0.85rem;color:#5e6f8d;">共 <b>' + drafts.length + '</b> 题。生成的是草稿，题型、题干、选项、答案都可以改；确认无误后点「入库」，写入飞书「培训案例生成」并同步到云端。</p>' +
+            '<p style="font-size:0.85rem;color:#5e6f8d;">共 <b>' + drafts.length + '</b> 题' + (window._tqDraftSource === 'ai' ? '（🤖 AI 出题）' : (window._tqDraftSource === 'rule' ? '（规则生成）' : '')) + '。生成的是草稿，题型、题干、选项、答案都可以改；确认无误后点「入库」，写入飞书「培训案例生成」并同步到云端。</p>' +
             (function() {
                 var l = _tqLearnLoad();
                 if (!l.reviews) return '';
@@ -16790,8 +16849,16 @@ URL.revokeObjectURL(url);
         var list = document.getElementById('tqDraftList');
         if (!list) return;
         var html = window._tqDrafts.map(function(d, i) {
-            var imgHtml = (d.images || []).map(function(tk) { return photoTag({ t: tk }, 80, 80); }).join('');
-            var ansImgHtml = (d.analysisImages || []).map(function(tk) { return photoTag({ t: tk }, 80, 80); }).join('');
+            function _tqImgBox(list, kind) {
+                return (list || []).map(function(tk, k) {
+                    return '<span style="position:relative;display:inline-block;vertical-align:middle;margin:2px 4px 2px 0;">' +
+                        photoTag({ t: tk }, 80, 80) +
+                        '<button class="tq-img-del" data-idx="' + i + '" data-kind="' + kind + '" data-k="' + k + '" title="删除这张图片" style="position:absolute;top:3px;right:4px;width:18px;height:18px;border-radius:50%;border:none;background:#c0392b;color:#fff;font-size:11px;line-height:18px;text-align:center;cursor:pointer;padding:0;z-index:2;">✕</button>' +
+                        '</span>';
+                }).join('');
+            }
+            var imgHtml = _tqImgBox(d.images, 'images');
+            var ansImgHtml = _tqImgBox(d.analysisImages, 'analysisImages');
             var optHtml = '';
             if (d.type === 'judge') {
                 optHtml = '<div style="margin-top:6px;font-size:0.78rem;color:#5e6f8d;">判断题选项：A. 正确　B. 错误</div>';
@@ -16831,7 +16898,7 @@ URL.revokeObjectURL(url);
                 '<div style="margin-top:8px;"><label style="font-size:0.78rem;font-weight:600;">解析</label>' +
                     '<textarea class="tq-explanation" data-idx="' + i + '" rows="2" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:0.82rem;margin-top:4px;">' + escapeHtml(d.explanation || '') + '</textarea>' +
                 '</div>' +
-                ((imgHtml || ansImgHtml) ? '<div style="margin-top:8px;font-size:0.75rem;color:#5e6f8d;">题目图（入库带第 1 张）：' + (imgHtml || '无') + '<br>解析图（入库带第 1 张）：' + (ansImgHtml || '无') + '</div>' : '') +
+                ((imgHtml || ansImgHtml) ? '<div style="margin-top:8px;font-size:0.75rem;color:#5e6f8d;">题目图（入库带第 1 张，点 ✕ 可删除）：' + (imgHtml || '无') + '<br>解析图（入库带第 1 张，点 ✕ 可删除）：' + (ansImgHtml || '无') + '</div>' : '') +
             '</div>';
         }).join('');
         list.innerHTML = html;
@@ -16867,6 +16934,20 @@ URL.revokeObjectURL(url);
                 if (!d || !d.options) return;
                 if (d.options.length >= 6) { showToast('最多 6 个选项（A~F）', 'warning'); return; }
                 d.options.push({ key: _tqLetter(d.options.length), text: '' });
+                _tqPaintDrafts();
+            };
+        });
+        list.querySelectorAll('.tq-img-del').forEach(function(btn) {
+            btn.onclick = function(ev) {
+                ev.preventDefault(); ev.stopPropagation();
+                var i = parseInt(btn.dataset.idx, 10);
+                var kind = btn.dataset.kind;
+                var k = parseInt(btn.dataset.k, 10);
+                if (!window._tqDrafts || !window._tqDrafts[i]) return;
+                _tqCollectDrafts();
+                var d = window._tqDrafts[i];
+                if (!Array.isArray(d[kind])) return;
+                d[kind].splice(k, 1);
                 _tqPaintDrafts();
             };
         });
@@ -17982,6 +18063,7 @@ URL.revokeObjectURL(url);
             return;
         }
         batch.drafts.forEach(function(d, i) { if (!d.tmpId) d.tmpId = "d" + i + "_" + Date.now(); });
+        window._tqDraftSource = 'rule';
         window._tqDrafts = batch.drafts;
         window._tqOriginalDrafts = JSON.parse(JSON.stringify(batch.drafts));
         window._tqSourceCases = [];
@@ -18637,7 +18719,7 @@ URL.revokeObjectURL(url);
             { name: '失误分析看板', desc: '全景展示全组质量状况，按周期/站点/个人钻取；红绿灯预警并触发定向推送。', features: ['按周阈值红绿灯预警', '按周期/站点/个人钻取明细', '自动生成定制化质量管控任务'], guest: '只读', admin: '编辑 / 推送', detail: '游客只读；管理员可刷新、授权、生成报告、出卷、推送。' }
         ]},
         { icon: '📚', name: '培训资料', pages: [
-            { name: '案例库', desc: '沉淀标准培训案例，以飞书源表为准自动同步，支持检索、培训推送，并可按案例生成判断/单选/多选题。', features: ['飞书源表为准：新增/修改/删除自动同步', '标准案例检索、筛选', '培训课件与推送记录', '按案例生成判断/单选/多选题'], guest: '只读', admin: '编辑 / 推送 / 考题生成', detail: '游客只看案例页签；管理员可录入、编辑、生成考题、推送；网页手改不保留，手动案例需先补进源表。' },
+            { name: '案例库', desc: '沉淀标准培训案例，以飞书源表为准自动同步，支持检索、培训推送，并可按案例生成判断/单选/多选题。', features: ['飞书源表为准：新增/修改/删除自动同步', '标准案例检索、筛选', '培训课件与推送记录', '按案例生成判断/单选/多选题（AI 出题，失败退回规则版）', '草稿页可删除题目图/解析图'], guest: '只读', admin: '编辑 / 推送 / 考题生成', detail: '游客只看案例页签；管理员可录入、编辑、生成考题、推送；「生成培训案例考题」手动点击时先调 DeepSeek（走 Pages 接口），失败/超时/题数不够自动退回规则生成；审核页每张图片可点 ✕ 删除（入库只带第 1 张）；网页手改不保留，手动案例需先补进源表。' },
             { name: '知识库', desc: '整合质检标准与培训资料，提供日常巡查、培训复盘的一站式速查入口。', features: ['质检标准/培训资料一站查', '分组卡片和关键词搜索', '表驱动标准库自动更新'], guest: '只读', admin: '编辑', detail: '游客只读；管理员可增删改排序；质检标准库为飞书表驱动，页面只读。' }
         ]},
         { icon: '📝', name: '考试题库', pages: [
