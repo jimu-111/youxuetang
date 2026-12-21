@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 版本行：每次部署新代码必须 bump 此 content（YYYYMMDD.N），旧设备靠它自检静默升级 -->
-    <meta name="yxt-ver" content="20261221.3">
+    <meta name="yxt-ver" content="20261221.4">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>优学堂</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
@@ -4205,10 +4205,11 @@ location.reload();</pre>
             id: 'log', title: '维护约定与更新记录', icon: '📌',
             jumps: [{ label: '功能与权限', target: 'featureGuide' }, { label: '文档与云端', target: 'admin:docsDetail' }],
             body: `<p><b>维护约定：</b>每次修改功能、规则、阈值或权限，必须同步更新本手册对应章节，并更新“最后核对”日期；功能简介和权限页也要一起改。</p>
-<ul><li><b>2026-12-21（20261221.3）：</b>修复考试数据被旧设备整份覆盖：examHistoryData、examDeletedIds 不再走通用同步队列（_syncSetItem / 启动恢复 _syncPendingQueue / _syncFlush 都排除），考试写入仍各自「先读云端合并再写」；考试墓碑改为先读云端并集再写。云端重写：先墓碑 89 条、再考试 33 条（第二轮清理），并按周一自动推送同规则为钟坚发/任青俊/林晓桐/辛明泉重新出 30 题、沿用原考试码（VBVHJU/DC5F83/X2DGNQ/IEBLSP），云端共 37 份。遇到显示还是 72 条：先硬刷新（Ctrl+F5）加载 20261221.3，并让其他旧标签/设备也刷新或关闭。</li>
+<ul><li><b>2026-12-21（20261221.4）：</b>修复培训推送记录误显示「已清理」：① _lsCleanup 的 generatedReports 裁剪逻辑在不需要裁剪时反而把整条 generatedReports 删掉 → 改为只有超出保留数量才裁剪；② 培训推送记录卡片之前只认本机 generatedReports，周一自动推送的个人报告实际存在 Cloudflare KV（report_&lt;hex&gt;），所以显示「已清理」且没有查看/下载按钮 → 只要记录带 reportName 就显示「查看/下载」，查看走 openSharedReport（本地→云端→KV 兜底），下载本地没有时用 kvGetReport 从 KV 取；③ openSharedReport 不再用云端旧的 generatedReports 快照覆盖本机（只取需要的单份）。</li>
+<li><b>2026-12-21（20261221.3）：</b>修复考试数据被旧设备整份覆盖：examHistoryData、examDeletedIds 不再走通用同步队列（_syncSetItem / 启动恢复 _syncPendingQueue / _syncFlush 都排除），考试写入仍各自「先读云端合并再写」；考试墓碑改为先读云端并集再写。云端重写：先墓碑 89 条、再考试 33 条（第二轮清理），并按周一自动推送同规则为钟坚发/任青俊/林晓桐/辛明泉重新出 30 题、沿用原考试码（VBVHJU/DC5F83/X2DGNQ/IEBLSP），云端共 37 份。遇到显示还是 72 条：先硬刷新（Ctrl+F5）加载 20261221.3，并让其他旧标签/设备也刷新或关闭。</li>
 <li><b>2026-12-21：</b>启动同步瘦身与自动清理：学习地图相关数据、培训案例题库改为按需加载（启动不预拉，进对应页面时先对比云端时间戳，有改动才拉）；每次打开自动清理过期/可重建缓存（图片缓存、源表备份、报告正文、旧封面、旧抽检缓存、判责量日键副本），字符数超过约 350 万时再清判责量缓存/学习地图缓存/看板缓存/旧报告；管理后台判责量同步与抽检量同步卡片进入时先探云端索引时间戳，没变不拉、变了才拉，探不到回退原逻辑兜底；云端考试数据清理：测试试卷全部删除 + 2026-10-05 前且已过期且无人作答的删除（有作答的保留，删除 id 写入 examDeletedIds 墓碑）。</li>
 <li><b>2026-11-28：</b>手册第一版；周红绿灯改为考试≥5、培训≥7、学习≥11；新增功能与权限合并页；管理后台新增文档与云端入口；邮箱改为飞书通讯录每周一/四/日 10:00 同步；人员变动标记离职会联动删除邮箱和人员站点，入职记录保留；管理后台点卡片展开后自动滚到详情；新增飞书扫码门禁（质量管理部白名单，7 天登录态，前端尽力版）；新增超级管理员「权限管理」；飞书登录失败可用管理密码临时进入 10 分钟；管理员名单内扫码直接进管理员，名单外输密码进管理员只保留到关页；扫码回调改用独立轻量页 auth-callback.html；回调页把权限配置、应用凭证、通讯录凭证改为并行获取；「在飞书打开」一律当前页跳转，授权完自动回优学堂，不额外多开标签；「文档与云端」新增飞书开放平台、优学堂应用、重定向 URL 说明和飞书通讯录后台入口；手册「异常与补跑」新增控制台应急命令；题库新增品类/随机刷题（30/50/80 题，错题只存本机，不含问答）。</li><li><b>2026-12-01：</b>周一自动推送阈值与页面红绿灯统一为考试≥5、培训≥7、学习≥11。</li><li><b>2026-12-04：</b>失误分析「抽检失误登记」（mEiT35）的失误备注改读 M 列；原 L 列是失误细化分类；初审、QA 两个来源的列保持不变。</li><li><b>2026-12-05：</b>新人培养改为 SOP 7 阶段；新增阶段三判责标准考试、阶段六复核-品控 5 项考核；正式判责改为 4 周 + 延长评估；新增记录上传（链接/照片/文件，KV 存储）、姓名头像、周一自动取数和出勤卡片；仪表盘同步 7 阶段。</li><li><b>2026-12-06：</b>培训案例同步改为以飞书源表为准：源表新增即新增、修改即覆盖、删除即页面删除，页面手改不再保留；页面手动案例需先补进源表。纳期配置改为 7 个阶段整体纳期，阶段内不再拆检查项；到期未完成只提醒一次，发给学员+品控；管理后台新增「变动树」，按日期记录每次新增/更新/修复/优化/部署/事故，后续随版本更新；阶段三补齐资料链接（资料下发、订单类型、判责标准），复核职责拆成「复核组定位、判责系统」「单据流转、岗位边界」两行，订单类型下方新增「瑕疵拍照」，复述复核改名「判责逻辑库」并加两个链接；影子跟岗去掉模板链接，阶段四全检弹窗补「实操考试模板」、阶段五模拟判责弹窗补「模拟判责模板」；复核职责两行改为「曼哈顿系统」「雅典娜系统」；修复培训推送记录被启动迁移整份覆盖的问题：停用启动迁移，saveTrainingPushes 改为先读云端、合并后再写回并回写本地；已从 feishuPushRecords 和 trainsession 恢复 10 条历史记录到云端和 KV。</li><li><b>2026-12-07：</b>周一自动推送新增站点品控提醒：本轮考试/培训/学习推送完成后，按站点发给品控；单类型发对应卡，多类型发合并卡，含名单、24 小时有效期和培训/学习链接；只发站点品控，考生本人卡片不变。</li><li><b>2026-12-08：</b>添加学员未填邮箱时，补录卡片改为发对应站点品控（成都徐行 / 青岛孙伟 / 深圳孙俊 / 郑州张振珀），卡片带姓名和站点；站点品控无邮箱时回退徐行；不取组长。</li><li><b>2026-12-12：</b>判责量同步记录改为年/月/日树：年、月只显示单量和去重人数，日期点开默认全站，可切成都/青岛/深圳/未归属，显示人名、站点、判责量和品类明细；轻量索引只在打开面板时加载，按天拉明细，不影响其他模块；后台卡片仍显示最新日期。</li><li><b>2026-12-14：</b>数据分析「从飞书获取数据」改为直连飞书三张失误表（初审/抽检/QA），选周期/站点后重新拉最新数据，不再用看板本地快照；站点严格按表里的站点列。题库/培训案例同步时预转存图片到 KV（qbimg_，900px JPEG 80%），页面批量取图/视频优先走 Supabase kv-proxy，失败回落 Pages。判责量树补：刘锐→成都、武昊→未归属、郑州 12/1 起、搜人只算全站点总量。</li><li><b>2026-12-14（补）：</b>修复自定义日期多期对比漏掉每个周期第一天的问题（new Date(YYYY-MM-DD) 在中国时区是当天 08:00，已把周期区间归零到 00:00、结束到 23:59:59）；12/7–12/13 深圳应为 45。</li><li><b>2026-12-14（再补）：</b>修新人进度/看板/纳期的日期边界：getUsedDays / getStageRemainingDays 改用本地日期；入职、阶段开始、毕业、表单默认日期不再用 toISOString（中国时区 0–8 点会写成昨天、已学习少算一天）；邮件取数兜底日期同改；自定义日期确认后补抽检数据刷新（C. 抽检数据汇总）。</li><li><b>2026-12-14（档案/启动）：</b>档案馆旧学员保持 5 阶段，点模块可看各阶段详细（含正式判责每周人效/失误/出勤/准确率、记录链接可点），成长看板旧学员用 5 阶段；首页启动瘦身：questionBankData / panzeSyncCacheV1 / manualCases / feishu_panze_index 改按需，去掉题库自愈、判责量、学习地图、失误看板的启动预拉；考试做题页改一题一页（进度/已答计数 + 上一题/下一题，最后一题提交）；功能与权限页补 8 条控制台应急命令（游客只可见 1–4，管理员可见全部，第 8 条标危险）。</li><li>写规则时统一写“触发条件 → 数据来源 → 执行时间 → 结果 → 失败处理”。</li><li>手册不写密码、密钥和完整 token。</li><li><b>2026-12-17：</b>数据分析「B. 初审失误对比（多期对比）」初审准确率恢复自动计算：(按站点过滤的判责量 − 本期失误量) ÷ 判责量 × 100%，失误量取本次飞书三张失误表（全部来源），上期趋势同算法；人员名单与站点归属不再写死，按管理后台「人员管理」；离职人员选定周期有数据或包含在职期间仍显示，已离职后才隐藏（刘锐补记 2026-11-30 离职、站点成都）；C. 抽检数据汇总加拉取进度条并合并重复拉取；抽检量改走本地增量缓存 + 复用 mEiT35 原始行，不再整表拉线上/实物两张十余万行大表；抽检量增加云端按天同步（每天 9:30，日键 feishu_sampling_YYYY-MM-DD + 索引 feishu_sampling_index，首次全量 2026-01-01 起共 316 天），页面选周期先读云端、缺的日期（含今天）只从飞书尾部增量补拉并回写云端，补拉失败显示已有数据并提示缺几天；每周日 11:00 全量校验并校准；7 月前抽检数据源无初审人时按站点归类计数，并在 C 卡/抽检覆盖率卡提示无法按人拆分；日期解析兼容序列号/斜杠/中文/8位/美式/两位年/全角等格式；管理后台新增「抽检量同步」卡片与记录页（最新日期/天数/总条数、按年/月/日折叠看每天线上/实物/合计/行号区间、日期搜索、点日期看站点/初审人明细、刷新索引）；云端抽检量日键新增 D 业务方 / E 业务线 / G 抽检人维度（dims 组合计数，空值存空串，已全量重建 316 天）；抽检量同步记录点日期弹窗新增「业务方」「业务线」「抽检人」三张汇总小表。</li><li><b>2026-12-18：</b>修复图片预转存补量一直补不完：Cloudflare KV 列表单次最多返回 1000 个 key（/data/list 未翻页），被截断后排在后面的 843 张已有图每天被当成缺失重复重传 600 张；改为列表满 1000 时未列出的 token 逐个 GET 确认，并加 HEIC 兜底（heic-convert 转 JPEG 再压 900px）。实际只缺 32 张；另把培训案例题库（154 张图、缺 68 张）也纳入每天补量，共缺 100 张，修复上传后次日 10:00 自动补完。</li><li><b>2026-12-19：</b>案例库「生成培训案例考题」改为手动点击时调用 DeepSeek 出题（走 Pages 接口 /api/rest/tq-generate，默认 model deepseek-chat；失败/超时/题目不够自动退回原规则生成；草稿页头显示 AI 出题/规则生成；用量记 question）；草稿审核页每张题目图/解析图右上角加 ✕ 可删除，删掉后剩余第 1 张自动顶替，全删则入库不带图。</li><li><b>2026-12-21：</b>修「点同步报云端拉取失败 / 考试系统数据不更新」：本机 localStorage 接近上限，写入大 key 抛 QuotaExceededError 导致整次同步失败、考试记录轮询写入失败后还提前推进了时间戳不再重试。改：启动同步不再拉 feishu_panze_日键 / kbcover_ / 旧抽检缓存（本来就无需存本机）；容量清理一次清完所有可重建缓存；同步和模块拉取逐行 try/catch，容量不足先清理重试、仍失败跳过该行并提示；考试轮询改为写本机成功后才推进时间戳。</li></ul>
-<div class="ym-note">最后核对：2026-12-21 · 适用版本：20261221.3。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
+<div class="ym-note">最后核对：2026-12-21 · 适用版本：20261221.4。遇到代码与手册不一致，以当前代码为准，并回来改手册。</div>`
         }
     ];
 
@@ -4242,7 +4243,7 @@ location.reload();</pre>
         }).join('');
         document.getElementById('mainContent').innerHTML =
             '<div class="ym-wrap">' +
-                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261221.3 · 最后核对 2026-12-21</span></div>' +
+                '<div class="ym-topbar"><button class="ym-back" onclick="switchNav(\'admin\')">← 返回管理后台</button><span class="ym-version">适用版本 20261221.4 · 最后核对 2026-12-21</span></div>' +
                 '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 全功能手册</div><h1>使用手册</h1><p>把每一个功能、规则、云端任务和计算口径写在一处。左边目录可直接跳转，章节里的按钮可跳到对应模块。</p><div class="yxg-stats"><span>' + YXT_MANUAL_SECTIONS.length + ' 个章节</span><span>11 个功能页</span><span>规则 + 推送 + 云端</span><span>随功能同步更新</span></div></div>' +
                 '<div class="ym-layout"><aside class="ym-toc"><h3>📖 目录</h3>' + toc + '<div class="ym-note" style="margin-top:10px;font-size:.68rem;">功能 / 规则 / 权限有改动，本手册同步更新。</div></aside><div class="ym-main">' + body + '</div></div>' +
             '</div>';
@@ -4287,6 +4288,7 @@ location.reload();</pre>
     // ==================== 优学堂变动树（2026-12-06）====================
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
+      {date:'2026-12-21', type:'修复', module:'培训推送', title:'培训推送记录误显示「已清理」→ 恢复查看/下载', detail:'现象：本周钟坚发/任青俊的培训资料卡片右侧显示「📌 已清理」且没有查看/下载按钮（红圈处），但报告实际在 Cloudflare KV 里。原因：① _lsCleanup 的 generatedReports 裁剪逻辑在不需要裁剪时（条目数未超 3/12）反而把整条 generatedReports 删掉；② 培训推送记录卡片只认本机 generatedReports，而周一自动推送的个人报告只存 KV（report_<hex>），本机没有 → 误判已清理。修复：① _lsCleanup 只在超过保留数量时裁剪，不再无故删除 generatedReports；② 卡片只要有 reportName 就显示「👁️ 查看 / 📥 下载」，查看走 openSharedReport（本地→云端→KV 兜底），下载本地没有时自动用 kvGetReport 从 KV 取（按钮显示下载中）；③ openSharedReport 不再用云端旧的 generatedReports 快照覆盖本机（只取要看的单份，也不入同步队列）。已核对今日两份报告在 KV 存在：任青俊 1,663,536 字符、钟坚发 1,743,238 字符（2026-12-21 02:31 存档）。', version:'20261221.4', status:'local'},
       {date:'2026-12-21', type:'修复', module:'考试系统', title:'考试记录被旧设备覆盖回 72 条 + 补回本周 4 场', detail:'现象：清理后考试系统仍显示 72 条、本周周一推送的考试没有。根因：① 旧页面/旧设备把本地旧 examHistoryData 快照走通用同步队列（_syncSetItem → _syncFlush 整份直传，或 _syncPendingQueue 启动 5 秒后补推）顶回云端（12:29 云端又被写回 72 条），把今早 4 场也冲掉；② 第一天清理先写考试、2.5 秒后才写墓碑，存在短暂竞态。修复（20261221.3）：examHistoryData / examDeletedIds 不进通用同步队列（启动恢复队列与 _syncFlush 都过滤并丢弃旧队列里的这两个 key）；考试历史仍走各自「先读云端合并再写」的路径；markExamDeleted 改为先读云端墓碑做并集再 POST（失败 3 秒后重试 2 次）。云端恢复：先写 examDeletedIds(89) 再写 examHistoryData(33)，并按周一自动推送同规则为钟坚发/任青俊/林晓桐/辛明泉重新生成 30 题（沿用原考试码 VBVHJU/DC5F83/X2DGNQ/IEBLSP，不重发卡片）→ 云端共 37 份；备份 C:\\tmp\\exam_backup_round2_20261221.json。', version:'20261221.3', status:'local'},
       {date:'2026-12-21', type:'优化', module:'代码清理', title:'清理死代码 66 个函数约 2,200 行', detail:'全量扫描「全文只出现声明一处」的无引用函数并连同连带孤儿一起删除：第一轮 43 个（旧判责量分页 UI、早期新人/旧流程、旧看板/趋势弹窗、旧学习计划/飞书通讯录搜索、旧上报包装等）+ 连带孤儿 23 个（① 12 个：旧模块3上传弹窗 switchModule3Period/closeModule3UploadModal/handleModule3Photo/aiRecognizePhoto/saveModule3FromModal/clearModule3Data、双周案例 getBiweeklyCases/saveBiweeklyCases、parseErrorSheet、renderGroupDetail、showExamGeneratedModal、showErrorPeriodSelector；② 11 个：老失误上传分析子系统 analyzeErrorData/renderAllErrorModules/getAvailableWeeksEA/getAvailableMonthsEA/getAvailableYearsEA/getErrorRowsInPeriodEA/openEASourceDetail/openCatDetailPopup/openDetailItemPopup/openEADetailView/openCatSubDetailPopup）；另删 3 个无用 window 导出（_panzeMergeRowsIntoCache / _panzeFetchLocal / _addToAutoPush）、未用变量 sheetMerges、残留 #panzePagination DOM。合计约 2,207 行、文件 2,446,206→2,303,949 字节；删除前回滚点 C:\\tmp\\index_before_deadclean_20261221.html。死代码扫描无引用函数归零，脚本块语法 6/6 通过，headless 行为回归全部 PASS。', version:'20261221.2', status:'local'},
       {date:'2026-12-21', type:'优化', module:'云端同步', title:'启动瘦身 + 打开自动清理 + 管理后台卡片先对时', detail:'① 学习地图相关数据（learningPlanData / lm_cache）、培训案例题库 trainingQuestionBankData 不再随启动同步预拉（管理员/游客都排除）；进学习地图时对比云端时间戳，有改动才拉取；培训案例题库改为和常规题库一致的按需加载（探 updated_at，10 分钟节流，变了才拉，本地为空立即拉）。② 每次打开自动清理过期/可重建缓存（qbimg_ / thumb_ / qb_src_backup_ / report_ / kbcover_ / 判责量日键本机副本 / 旧抽检缓存），字符数超过约 350 万时再清判责量缓存 / 学习地图缓存 / 看板缓存 / 旧报告。③ 管理后台判责量同步卡片、抽检量同步卡片进入时只探云端索引 updated_at（约 200 字节），没变不拉索引、不拉日键，变了才拉；索引不存在/探测失败回退原增量逻辑兜底。④ 云端 examHistoryData 清理：删测试试卷 4 份 + 2026-10-05 前且已过期且无作答 35 份（共 39 份，72→33 份，1.07M→724K 字符），有作答的保留、10/5 后到期未作答也保留；删除 id 写入 examDeletedIds 墓碑（50→89 条）；删前备份到 C:\\tmp\\exam_backup_20261221.json。', version:'20261221.2', status:'local'},
@@ -23655,9 +23657,12 @@ document.getElementById('mainContent').innerHTML =
                 });
                 var rows = await resp.json();
                 if (Array.isArray(rows) && rows.length > 0 && rows[0].value) {
-                    localStorage.setItem('generatedReports', rows[0].value);
-                    reports = JSON.parse(rows[0].value);
-                    html = reports[name];
+                    // 2026-12-21：不要用云端生成的旧快照覆盖本机 generatedReports（也不入同步队列）——
+                    //   云端那条可能是很旧的单份报告，覆盖会把本机较新的报告清掉。只取当前要看的这份。
+                    try {
+                        var cloudReps = JSON.parse(rows[0].value);
+                        if (cloudReps && typeof cloudReps === 'object' && cloudReps[name]) html = cloudReps[name];
+                    } catch(e) {}
                 }
             } catch(e) {}
         }
@@ -28271,9 +28276,6 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         var examHistory = getExamHistory();
         var examByCode = {};
         Object.keys(examHistory).forEach(function(k) { var e = examHistory[k]; if (e && e.examCode) examByCode[e.examCode] = e; });
-        var reports = {};
-        try { reports = JSON.parse(localStorage.getItem('generatedReports') || '{}'); } catch (e) {}
-
         var now = Date.now();
         var list = pushes.map(function(p, i) {
             var sess = p.sessionId ? sessionMap[p.sessionId] : null;
@@ -28334,7 +28336,9 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
                     var p = item.p;
                     var isExam = p.type === 'exam';
                     var isDeck = p.type === 'train_deck' || !!p.sessionId;
-                    var hasReport = p.reportName && !!reports[p.reportName];
+                    // 2026-12-21：周一自动推送的个人报告只存 Cloudflare KV（report_<hex>），本机 generatedReports 里没有；
+                    //   卡片只要带 reportName 就给「查看 / 下载」，点开时本地没有会自动走 KV 兜底（openSharedReport / kvGetReport）。
+                    var hasReport = !!p.reportName;
                     var scopeLabel = p.scope || '培训资料';
                     var titleText;
                     if (isDeck) titleText = item.sess ? item.sess.title : (scopeLabel || '培训课件');
@@ -28403,14 +28407,22 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         content.querySelectorAll('[data-openreport]').forEach(function(btn){ btn.onclick = function(){ openTrainingReport(btn.dataset.openreport); }; });
         content.querySelectorAll('[data-openexam]').forEach(function(btn){ btn.onclick = function(){ window.open(location.origin + location.pathname + '?exam=' + btn.dataset.openexam, '_blank'); }; });
         content.querySelectorAll('[data-download]').forEach(function(btn) {
-            btn.onclick = function() {
-                var reps = JSON.parse(localStorage.getItem('generatedReports') || '{}');
-                var html = reps[btn.dataset.download];
-                if (!html) return;
+            btn.onclick = async function() {
+                var name = btn.dataset.download;
+                var reps = {};
+                try { reps = JSON.parse(localStorage.getItem('generatedReports') || '{}'); } catch (e) {}
+                var html = reps[name];
+                if (!html) {
+                    var oldTxt = btn.textContent;
+                    btn.disabled = true; btn.textContent = '⏳ 下载中…';
+                    try { html = await kvGetReport(name); } catch (e) {}
+                    btn.disabled = false; btn.textContent = oldTxt;
+                }
+                if (!html) { if (typeof showToast === 'function') showToast('⚠️ 培训资料不存在或已过期', 'warning'); return; }
                 var blob = new Blob([html], { type: 'text/html;charset=UTF-8' });
                 var a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
-                a.download = btn.dataset.download + '.html';
+                a.download = name + '.html';
                 a.click();
             };
         });
@@ -29469,8 +29481,6 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
                     if (kill.length > 0) {
                         kill.forEach(function(nm) { delete gr[nm]; });
                         _realLS.setItem('generatedReports', JSON.stringify(gr));
-                    } else if (gnames.length > 0) {
-                        rmKey('generatedReports');
                     }
                 }
             } catch(e) {}
