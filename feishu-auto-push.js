@@ -447,7 +447,7 @@ async function writePushRecords(pushRecords) {
     if (!pushRecords || pushRecords.length === 0) { console.log('  📋 无推送记录需写入'); return; }
     var examRecords = pushRecords.filter(function(r){ return r.type === 'exam'; });
     var learnRecords = pushRecords.filter(function(r){ return r.type === 'learn'; });
-    var trainRecords = pushRecords.filter(function(r){ return r.type === 'train'; });
+    var trainRecords = pushRecords.filter(function(r){ return r.type === 'train' || r.type === 'train_deck'; });
     var existingTraining = await supabaseGet('trainingPushRecords');
     var existingLearn = await supabaseGet('learnPlanPushRecords');
     var existingPush = await supabaseGet('feishuPushRecords');
@@ -464,7 +464,7 @@ async function writePushRecords(pushRecords) {
             //   而页面「培训推送记录」正是靠这三个字段显示「XXX 的培训资料」「N案例」「👁️查看/📥下载」。
             //   丢了之后页面读不到就当 0 和空渲染 → 显示成「培训资料（1人） | 0案例 | 📌 无报告」，
             //   报告明明在云端躺着却点不开。现在原样带过去（各自兜底，老记录里没这几个字段也不会报错）。
-            var newTraining = existingTraining.concat(trainRecords.map(function(r, i){ return { key: 'train_'+r.reviewerName+'_'+(base+i), type: 'train', title: r.reviewerName+' 精准培训', reviewerName: r.reviewerName, users: [{name: r.email}], site: r.site || '', time: r.pushedAt, scope: r.scope || '个人培训资料', caseCount: (typeof r.caseCount === 'number' ? r.caseCount : 0), reportName: r.reportName || '' }; }));
+            var newTraining = existingTraining.concat(trainRecords.map(function(r, i){ return { key: 'train_'+r.reviewerName+'_'+(base+i), type: r.type === 'train_deck' ? 'train_deck' : 'train', title: r.title || (r.reviewerName+' 精准培训'), reviewerName: r.reviewerName, users: [{name: r.email}], site: r.site || '', time: r.pushedAt, scope: r.scope || '个人培训资料', caseCount: (typeof r.caseCount === 'number' ? r.caseCount : 0), questionCount: (typeof r.questionCount === 'number' ? r.questionCount : 0), sessionId: r.sessionId || '', reportName: r.reportName || '' }; }));
             rows.push({ key: 'trainingPushRecords', value: JSON.stringify(newTraining), updated_at: new Date().toISOString() });
             summary.push('培训 ' + newTraining.length + ' 条(+' + trainRecords.length + ')');
         }
@@ -489,7 +489,7 @@ async function writePushRecords(pushRecords) {
         var marks = [];
         examRecords.forEach(function(r){ if (r.examCode) marks.push({ pushKey: 'exam_' + r.examCode, meta: { type: 'exam', title: r.reviewerName + ' 精准考试', reviewerName: r.reviewerName, users: [r.reviewerName], site: '' } }); });
         learnRecords.forEach(function(r){ if (r.planCode) marks.push({ pushKey: 'learning_' + r.planCode, meta: { type: 'learning', title: r.reviewerName + ' 学习地图', reviewerName: r.reviewerName, users: [r.reviewerName], site: '' } }); });
-        trainRecords.forEach(function(r){ if (r.reportName) marks.push({ pushKey: 'train_' + r.reportName, meta: { type: 'train', title: r.reviewerName + ' 精准培训', reviewerName: r.reviewerName, users: [r.reviewerName], site: '' } }); });
+        trainRecords.forEach(function(r){ if (r.reportName) marks.push({ pushKey: 'train_' + r.reportName, meta: { type: 'train', title: r.reviewerName + ' 精准培训', reviewerName: r.reviewerName, users: [r.reviewerName], site: '' } }); else if (r.sessionId) marks.push({ pushKey: 'train_deck_' + r.sessionId, meta: { type: 'train', title: r.title || (r.reviewerName + ' 精准培训'), reviewerName: r.reviewerName, users: [r.reviewerName], site: '' } }); });
         marks.forEach(function(mk){
             var hit = pushList.filter(function(x){ return x && x.pushKey === mk.pushKey; })[0];
             if (hit) { hit.time = new Date().toISOString(); hit.meta = mk.meta; }      // 同 key 覆盖 —— 与页面 markFeishuPushed 一致
@@ -523,12 +523,12 @@ async function sendQcReminders(pushRecords, emails, appToken) {
         if (!name) return;
         var site = String(siteMap[name] || r.site || '').trim();
         if (!site || site === '直属') return;
-        var type = r.type === 'exam' ? 'exam' : (r.type === 'train' ? 'train' : (r.type === 'learn' ? 'learn' : ''));
+        var type = r.type === 'exam' ? 'exam' : ((r.type === 'train' || r.type === 'train_deck') ? 'train' : (r.type === 'learn' ? 'learn' : ''));
         if (!type) return;
         if (!bySite[site]) bySite[site] = { exam: [], train: [], learn: [] };
         if (bySite[site][type].some(function (x) { return x.name === name; })) return;
         var link = '';
-        if (type === 'train' && r.reportName) link = SITE_URL + '?report=' + encodeURIComponent(r.reportName);
+        if (type === 'train' && r.reportName && r.type !== 'train_deck') link = SITE_URL + '?report=' + encodeURIComponent(r.reportName);
         if (type === 'learn' && r.planCode) link = SITE_URL + '?learnPlan=' + encodeURIComponent(r.planCode);
         bySite[site][type].push({ name: name, time: r.pushedAt || new Date().toISOString(), link: link });
     });
@@ -671,6 +671,12 @@ async function main() {
                 //   连「查看/下载」按钮都不出来（报告明明生成了却点不开）。scope 由推的人决定：本脚本按人匹配
                 //   案例，故为「个人培训资料」；以后若加站点级推送，在那边写 scope 即可，这里会原样带过去。
                 try { await sendCard(latestEmail(entry.name, entry.email), tcard, appToken); console.log('  📖 培训 → ' + entry.name + ' (' + entry.caseCount + '条)'); sent++; pushRecords.push({ type: 'train', reviewerName: entry.name, reportName: entry.reportName, email: latestEmail(entry.name, entry.email), pushedAt: new Date().toISOString(), caseCount: entry.caseCount || 0, scope: entry.scope || '个人培训资料' }); }
+                catch(e) { console.log('  ❌ ' + entry.name + ': ' + e.message); fail++; }
+            } else if (entry.type === 'train_deck') {
+                // 2026-12-21：翻页课件（个人培训资料）发送阶段
+                var _deckUrl = SITE_URL + '?train=' + encodeURIComponent(entry.sessionId) + '&t=' + encodeURIComponent(entry.token || '');
+                var tcard2 = { config: { wide_screen_mode: true }, header: { title: { tag: 'plain_text', content: '📖 ' + entry.name + ' 精准培训' }, template: 'purple' }, elements: [{ tag: 'div', text: { tag: 'lark_md', content: '**' + entry.name + '** 上周失误 **' + entry.count + ' 次**，已达培训阈值\n匹配案例：' + (entry.caseCount || 0) + ' 条｜末页测验：' + (entry.questionCount || 0) + ' 题' } }, { tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: '📖 开始学习' }, type: 'primary', url: _deckUrl }] }] };
+                try { await sendCard(latestEmail(entry.name, entry.email), tcard2, appToken); console.log('  📖 培训课件 → ' + entry.name + ' (' + (entry.caseCount || 0) + '条)'); sent++; pushRecords.push({ type: 'train_deck', reviewerName: entry.name, email: latestEmail(entry.name, entry.email), pushedAt: new Date().toISOString(), caseCount: entry.caseCount || 0, questionCount: entry.questionCount || 0, sessionId: entry.sessionId, scope: entry.scope || '个人培训资料', title: entry.title || (entry.name + ' 的培训资料'), site: '' }); }
                 catch(e) { console.log('  ❌ ' + entry.name + ': ' + e.message); fail++; }
             }
         }
@@ -827,6 +833,18 @@ async function main() {
     function genExamCode() {
         var code = '';
         for (var i = 0; i < 6; i++) code += examCodeChars[Math.floor(Math.random() * examCodeChars.length)];
+        return code;
+    }
+    function rndStr(n) {
+        var c = 'abcdefghijkmnpqrstuvwxyz23456789', s = '';
+        for (var i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)];
+        return s;
+    }
+    function genUniqueExamCode(history) {
+        var used = {};
+        Object.keys(history || {}).forEach(function(k) { if (history[k] && history[k].examCode) used[history[k].examCode] = 1; });
+        var code = genExamCode(), n = 0;
+        while (used[code] && n++ < 50) code = genExamCode();
         return code;
     }
     // 类别名标准化（模拟前端的 mergeCategory 简化版）
@@ -1037,6 +1055,8 @@ async function main() {
 
     // 从 Supabase 读案例库，用于生成培训报告
     const allCasesData = ((await supabaseGet('manualCases')) || []).filter(function(c) { return c.errorCategory && c.issueDesc; });
+    // 2026-12-21：培训题库（个人培训资料改成翻页课件后，末页测验从这里面按 sourceQc 匹配案例出题）
+    const trainingBank = (await supabaseGet('trainingQuestionBankData')) || {};
 
     for (const [name, count] of Object.entries(rc).sort((a,b) => b[1]-a[1])) {
         const email = emails[name];
@@ -1150,94 +1170,7 @@ async function main() {
             } else { console.log('  ⏭ '+name+' 未匹配到课程'); }
         }
         if (count >= TH.trainMin) {
-            // ── 照片：目标是「收件人打开就有图、零点击」，所以**每张都要嵌进报告** ──────────
-            // 两条来源，先便宜的：
-            //   ① Pages KV 里现成的压缩图（键 qbimg_<飞书token>，主电脑压好的 900px JPEG 80%）
-            //      —— 直接嵌，不下载，免费。实测命中率约 6 成。
-            //   ② KV 里没有 → 下飞书原图（实测平均 2.08MB/张）→ sharp 压到 900px 再嵌，
-            //      顺手写回 KV，下周同一张就直接命中 ①（一次写入换长期免费）。
-            // 为什么不再「全有或全无」，也不再「装不下就留占位」：收件人点一下才能看图 = 没达到目的。
-            // 取图路径与页面 _qbImgGetFromKV（index.html 约 9798 行）逐字对应：
-            // 页面传的 key 不带前缀，worker 内部自己补 sync_。
-            async function getKvImage(token) {
-                if (!token) return null;
-                try {
-                    const r = await fetch(KV_PAGES + '/data?key=' + encodeURIComponent('qbimg_' + token), { headers: { 'x-yxt-secret': KV_SECRET } });
-                    if (!r.ok) return null;
-                    const j = await r.json();
-                    if (!j || !j.value) return null;
-                    let o = null;
-                    try { o = JSON.parse(j.value); } catch(e) { return null; }
-                    if (o && typeof o.v === 'string' && o.v.indexOf('data:image') === 0) return o.v;
-                    return null;
-                } catch(e) { return null; }
-            }
-
-            // 下飞书原图：走 Pages 代理的 x-target-url 通道，与页面 fetchFeishuImage（index.html 9648 行）
-            // 同一条路、同一个接口。代理对 image/* 是**原样透传字节**的（cf-pages-proxy/_worker.js 787 行），
-            // 所以这里直接拿 arrayBuffer，千万别 text()（UTF-8 解码会把二进制搞坏）。
-            async function downloadFeishuImage(fileToken, authToken) {
-                if (!fileToken) return null;
-                try {
-                    const headers = {
-                        'x-target-url': 'https://open.feishu.cn/open-apis/drive/v1/medias/' + fileToken + '/download',
-                        'x-target-method': 'GET'
-                    };
-                    if (authToken) headers['x-target-auth'] = 'Bearer ' + authToken;
-                    const r = await fetch(KV_PAGES, { headers: headers });
-                    if (!r.ok) return null;
-                    const ct = String(r.headers.get('content-type') || '').toLowerCase();
-                    const buf = Buffer.from(await r.arrayBuffer());
-                    if (!buf || buf.length < 100) return null;
-                    if (buf[0] === 0x7b) return null;   // 首字节 0x7b = 飞书返回的 JSON 错误体（多半是 token 过期）
-                    if (ct.indexOf('image/') !== 0 && ct.indexOf('octet-stream') < 0) return null;
-                    return buf;
-                } catch (e) { return null; }
-            }
-
-            // 压到这张照片的预算以内。阶梯：先按最高画质试，超了就往下退一档。
-            // 为什么退分辨率而不是退张数：900px 已经远超 400px 的显示框，退到 640px 在手机上也看不出
-            // 差别 —— 宁可每张都稍微降一点，也要保证**一张不落**（少一张就得让收件人点一下）。
-            const PHOTO_LADDER = [
-                { px: 900, q: 78 }, { px: 820, q: 70 }, { px: 720, q: 62 }, { px: 640, q: 54 }
-            ];
-            async function shrinkToDataUri(buf, capBytes) {
-                if (!sharp) return null;
-                let last = null;
-                for (let li = 0; li < PHOTO_LADDER.length; li++) {
-                    const rung = PHOTO_LADDER[li];
-                    try {
-                        const out = await sharp(buf)
-                            .rotate()   // 按 EXIF 摆正：手机竖拍的照片不转这一下会躺着
-                            .resize({ width: rung.px, height: rung.px, fit: 'inside', withoutEnlargement: true })
-                            .jpeg({ quality: rung.q, mozjpeg: true })
-                            .toBuffer();
-                        last = 'data:image/jpeg;base64,' + out.toString('base64');
-                        if (last.length <= capBytes) return last;
-                    } catch (e) {
-                        return null;    // sharp 不认的格式（如 iPhone 的 HEIC）→ 放弃这张，外层会留占位图
-                    }
-                }
-                return last;            // 退到最低档还是超预算：照样返回，让总预算去定夺
-            }
-
-            // 把新压好的图写回 KV（键与页面 _qbImgKey 同款、值格式 {"v":dataURI,"t":iso}）。
-            // 只写 KV 里本来没有的 —— 绝不覆盖主电脑压好的那份。失败无所谓（下次再下原图就是）。
-            async function kvBackfillImages(items) {
-                if (!items.length) return 0;
-                try {
-                    const r = await fetch(KV_PAGES + '/data', {
-                        method: 'POST',
-                        headers: { 'x-yxt-secret': KV_SECRET, 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ items: items })
-                    });
-                    const j = await r.json().catch(function () { return null; });
-                    return (j && j.written) || 0;
-                } catch (e) { return 0; }
-            }
-
-            // 个人培训资料：与页面「失误分析看板 → 个人培训资料」手动生成的那份完全一致。
-            // 算法与排版见文件顶部 buildTrainingDocLocal（照抄页面 buildTrainingDoc）。
+            // 2026-12-21：个人培训资料改成「翻页课件 + 末页测验 + 阅读进度」（与站点培训课件一致）
             const trainBase = {
                 errors: rows,
                 reviewerNames: [name],
@@ -1247,88 +1180,65 @@ async function main() {
                 cases: allCasesData,
                 maxCases: 30
             };
-
-            // 第一遍：占位图模式 —— 一张照片都不取，先把「选中哪 30 个案例」定下来
             const pre = buildTrainingDocLocal(Object.assign({}, trainBase, { placeholderOnly: true }));
             if (!pre.ok) {
                 console.log('  ⏭ ' + name + ' ' + pre.reason + '，跳过');
             } else {
-                // 只取「选中案例」的照片（没选上的一张都不取）；KV 里没有的留空，生成时自动变占位图
-                const resolved = {};
-                const photoTokens = [];
-                pre.matched.forEach(function(c) {
-                    ['issuePhotos', 'dirPhotos', 'dirExamplePhotos'].forEach(function(k) {
-                        (c[k] || []).forEach(function(p) {
-                            if (p && typeof p === 'object' && p.t && photoTokens.indexOf(p.t) < 0) photoTokens.push(p.t);
-                        });
-                    });
+                const deckCases = pre.matched || [];
+                const qcsSet = {};
+                deckCases.forEach(function(c) { if (c && c.qcCode) qcsSet[String(c.qcCode)] = 1; });
+                let deckQs = [];
+                ((trainingBank && trainingBank.sets) || []).forEach(function(st) {
+                    (st.questions || []).forEach(function(q) { if (q && qcsSet[String(q.sourceQc)]) deckQs.push(q); });
                 });
-                // 每张照片的预算 = 总预算平均分给所有照片，夹在 50KB~250KB。
-                //   · 张数多（比如 45 张）→ 每张 50KB 下限，宁可降画质也要一张不落；
-                //   · 张数少 → 上限 250KB，不必浪费预算。
-                // 按 24 张算：2.2MB/24 ≈ 94KB/张 —— 实测压完平均约 65KB，都装得下。
-                const perPhotoCap = Math.max(50 * 1024, Math.min(250 * 1024,
-                    Math.floor(KV_PHOTO_BUDGET_BYTES / Math.max(1, photoTokens.length))));
-
-                let photoBytes = 0, fromKv = 0, fromFeishu = 0;
-                const backfill = [];
-                for (let ti = 0; ti < photoTokens.length; ti++) {
-                    const tk = photoTokens[ti];
-                    if (photoBytes >= KV_PHOTO_BUDGET_BYTES) continue;      // 总预算用光 → 剩下的留占位图（兜底，正常到不了）
-
-                    let b64 = await getKvImage(tk);                          // ① KV 现成的
-                    if (b64) {
-                        // 个别 KV 图偏大（实测最大 263KB，超过 94KB 的均摊预算）→ 重压一遍，别挤占别人的份额
-                        if (b64.length > perPhotoCap && sharp) {
-                            const raw = Buffer.from(String(b64).split(',')[1] || '', 'base64');
-                            if (raw.length) b64 = (await shrinkToDataUri(raw, perPhotoCap)) || b64;
-                        }
-                        if (b64) fromKv++;
-                    } else {
-                        // ② KV 里没有 → 下飞书原图 → 压到预算以内
-                        const raw = await downloadFeishuImage(tk, appToken);
-                        if (raw) {
-                            b64 = await shrinkToDataUri(raw, perPhotoCap);
-                            if (b64) {
-                                fromFeishu++;
-                                backfill.push({ key: 'qbimg_' + tk, v: b64, t: new Date().toISOString() });
-                            }
-                        }
-                        // 错开一点：飞书对短时间大量下载会限流，压着 150ms 一张稳一点
-                        await new Promise(function (res) { setTimeout(res, 150); });
-                    }
-                    if (!b64) continue;                                     // 两条路都没拿到 → 留占位图（点一下能看）
-                    if (photoBytes + b64.length > KV_PHOTO_BUDGET_BYTES) continue;
-                    resolved[tk] = b64;
-                    photoBytes += b64.length;
+                var seenQ = {};
+                deckQs = deckQs.filter(function(q) { var k = q.id || (q.question || '').slice(0, 30); if (seenQ[k]) return false; seenQ[k] = 1; return true; });
+                for (var qi = deckQs.length - 1; qi > 0; qi--) { var qj = Math.floor(Math.random() * (qi + 1)); var qt = deckQs[qi]; deckQs[qi] = deckQs[qj]; deckQs[qj] = qt; }
+                deckQs = deckQs.slice(0, 10);
+                const sid = 'tr' + Date.now().toString(36) + rndStr(3);
+                const token = rndStr(12);
+                const qExamCode = genUniqueExamCode(examHistory);
+                const deckTitle = name + ' 的培训资料';
+                const deckSession = {
+                    id: sid, title: deckTitle, site: '个人培训资料', weekLabel: beijingDateStr(),
+                    weekStart: fmt(wk.start), weekEnd: fmt(wk.end),
+                    caseQcs: deckCases.map(function(c) { return String(c.qcCode); }),
+                    questions: deckQs.length >= 5 ? JSON.parse(JSON.stringify(deckQs)) : [],
+                    recipients: [{ name: name, email: email, token: token, examCode: qExamCode }],
+                    createdAt: new Date().toISOString()
+                };
+                if (deckSession.questions.length < 5) deckSession.recipients[0].examCode = '';
+                var _eid = 'exam_td_' + Date.now().toString(36) + '_' + rndStr(4);
+                var _etries = 0; while (examHistory[_eid] && _etries++ < 20) _eid = 'exam_td_' + Date.now().toString(36) + '_' + rndStr(4);
+                if (deckSession.questions.length >= 5) {
+                    examHistory[_eid] = {
+                        id: _eid, examCode: qExamCode, reviewerName: name,
+                        questions: JSON.parse(JSON.stringify(deckSession.questions)),
+                        generatedAt: new Date().toISOString(), source: '培训考核', mistakeCategories: [],
+                        status: 'pending', attempts: 0, records: [],
+                        timeLimit: 30, maxAttempts: 2, wrongAnswers: [],
+                        passRule: 'oneWrong', trainingSessionId: sid, trainingTitle: deckTitle
+                    };
                 }
-                // 写回 KV：一次批量写完，别一张一个请求（KV 免费写额度 1000/天，也要省着用）
-                const backfilled = await kvBackfillImages(backfill);
-                if (backfilled) console.log('     ↑ 已写回 KV ' + backfilled + ' 张压缩图（下周不用再下原图）');
-
-                // 第二遍：内嵌 base64 生成
-                let rpt = buildTrainingDocLocal(Object.assign({}, trainBase, { resolvedPhotos: resolved }));
-                let rptBytes = Buffer.byteLength(rpt.docHtml, 'utf8');
-                // 超过 KV 单键上限 → 退回占位图版（与页面 runSiteCaseTrainingPush 的两遍生成同款）
-                if (rptBytes > KV_REPORT_HARD_BYTES) {
-                    const phBytes = Buffer.byteLength(pre.docHtml, 'utf8');
-                    console.log('  ⚠️ ' + name + ' 内嵌照片版 ' + (rptBytes / 1048576).toFixed(2) + ' MB 超过 KV 上限，改用占位图版（' + Math.round(phBytes / 1024) + ' KB）');
-                    rpt = pre; rptBytes = phBytes;
+                var _wSess = await fetch(SUPABASE_URL + '/rest/v1/app_data', {
+                    method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+                    body: JSON.stringify([{ key: 'trainsession_' + sid, value: JSON.stringify(deckSession), updated_at: new Date().toISOString() }])
+                });
+                if (!_wSess.ok) console.log('  ⚠️ 课件会话写入失败 HTTP ' + _wSess.status);
+                if (deckSession.questions.length >= 5) {
+                    await fetch(SUPABASE_URL + '/rest/v1/app_data', {
+                        method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+                        body: JSON.stringify([{ key: 'examHistoryData', value: JSON.stringify(examHistory), updated_at: new Date().toISOString() }])
+                    }).catch(function() {});
                 }
-                console.log('  📖 ' + name + '：案例 ' + rpt.matched.length + ' 条 · 照片内嵌 ' + Object.keys(resolved).length + ' 张（KV 现成 ' + fromKv + ' + 新压 ' + fromFeishu + '）/ 占位 ' + (photoTokens.length - Object.keys(resolved).length) + ' 张 · ' + (rptBytes / 1048576).toFixed(2) + ' MB');
-
-                // 报告名 = 姓名 + 生成日期（北京时间的今天）。
-                // 原来用 wk.key（上周一），报告名会随「哪天生成」漂 7 天，跟页面手动生成的那份对不上。
-                const reportName = name + ' 培训资料(' + beijingDateStr() + ')';
-                const shareUrl = SITE_URL + '?report=' + encodeURIComponent(reportName);
-                await saveReportAsync(reportName, rpt.docHtml);
-
+                const deckUrl = SITE_URL + '?train=' + encodeURIComponent(sid) + '&t=' + encodeURIComponent(token);
+                console.log('  📖 培训课件 → ' + name + '：案例 ' + deckSession.caseQcs.length + ' 条 · 测验 ' + deckSession.questions.length + ' 题 [' + sid + ']');
                 if (PHASE === 'analyze') {
-                    pushQueue.push({ type: 'train', name: name, email: email, count: count, code: planCode, caseCount: rpt.matched.length, reportName: reportName });
-                    console.log('  📖 加入队列 → ' + name + ' (' + rpt.matched.length + '条)');
+                    pushQueue.push({ type: 'train_deck', name: name, email: email, count: count, sessionId: sid, token: token, caseCount: deckSession.caseQcs.length, questionCount: deckSession.questions.length, title: deckTitle, scope: '个人培训资料', reportName: name + ' 培训资料(' + beijingDateStr() + ')' });
+                    console.log('  📖 加入队列 → ' + name + ' (' + deckSession.caseQcs.length + '条)');
                 } else {
-                    const tcard = { config: { wide_screen_mode: true }, header: { title: { tag: 'plain_text', content: '📖 ' + name + ' 精准培训' }, template: 'purple' }, elements: [{ tag: 'div', text: { tag: 'lark_md', content: '**' + name + '** 上周失误 **' + count + ' 次**，已达培训阈值\n匹配案例：' + rpt.matched.length + ' 条' } }, { tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: '📖 查看培训' }, type: 'primary', url: shareUrl }] }] };
-                    try { await sendCard(email, tcard, appToken); console.log('  📖 培训 → ' + name + ' (' + rpt.matched.length + '条)'); sent++; pushRecords.push({ type: 'train', reviewerName: name, reportName: reportName, email: email, pushedAt: new Date().toISOString(), caseCount: rpt.matched.length, scope: '个人培训资料' }); }
+                    const tcard = { config: { wide_screen_mode: true }, header: { title: { tag: 'plain_text', content: '📖 ' + name + ' 精准培训' }, template: 'purple' }, elements: [{ tag: 'div', text: { tag: 'lark_md', content: '**' + name + '** 上周失误 **' + count + ' 次**，已达培训阈值\n匹配案例：' + deckSession.caseQcs.length + ' 条｜末页测验：' + deckSession.questions.length + ' 题' } }, { tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: '📖 开始学习' }, type: 'primary', url: deckUrl }] }] };
+                    try { await sendCard(email, tcard, appToken); console.log('  📖 培训 → ' + name + ' (' + deckSession.caseQcs.length + '条)'); sent++; pushRecords.push({ type: 'train_deck', reviewerName: name, email: email, pushedAt: new Date().toISOString(), caseCount: deckSession.caseQcs.length, questionCount: deckSession.questions.length, sessionId: sid, scope: '个人培训资料', title: deckTitle, site: '', reportName: name + ' 培训资料(' + beijingDateStr() + ')' }); }
                     catch(e) { console.log('  ❌ ' + name + ': ' + e.message); fail++; }
                 }
             }
