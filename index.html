@@ -1765,13 +1765,6 @@
         });
     }
     // 全局异步删除函数（供内联 onclick 调用）
-    async function deleteCaseFile(period, idx) {
-        if (!await confirmDelete('该案例文件')) return;
-        var d = getBiweeklyCases();
-        d[period].splice(idx, 1);
-        saveBiweeklyCases(d);
-        renderBiweeklyTab();
-    }
 
     // 覆盖原生 alert 为卡片式弹窗（需点确定关闭）
     (function() {
@@ -1916,13 +1909,6 @@
         });
     }
     // 需管理员确认的敏感操作（弹密码框 + 记日志）
-    async function requireAdmin(actionName, targetName, callback) {
-        if (!isAdminMode()) { showToast('❌ 请先登录管理员', 'warning'); return; }
-        var pwd = await showPrompt('请输入管理密码以执行「' + actionName + '」', 'password');
-        if (pwd !== ADMIN_ACCOUNT.pass && pwd !== ADMIN_PASSWORD) { showToast('❌ 密码错误，操作已拒绝', 'error'); return; }
-        logAdminAction(actionName, targetName, '');
-        if (callback) callback();
-    }
     // 密码输入弹窗
     function showPrompt(msg, type) {
         return new Promise(function(resolve) {
@@ -2169,17 +2155,6 @@
         if (st.overdue) return '已逾期 ' + Math.abs(st.diff) + ' 天';
         if (st.dueToday) return '今天到期';
         return '剩 ' + st.diff + ' 天';
-    }
-    function buildDeadlineHint(student, stageId) {
-        var parts = [];
-        getStageDeadlineItems(stageId).forEach(function(it) {
-            var st = getDeadlineStatus(student, stageId, it.key);
-            if (!st) return;
-            var color = st.passed ? '#16a34a' : (st.overdue ? '#dc2626' : (st.dueToday ? '#d97706' : '#0369a1'));
-            parts.push('<span style="color:' + color + ';font-weight:600;">' + escapeHtml(it.label) + ' ' + fmtShortDate(st.due) + '（' + deadlineStatusText(st) + '）</span>');
-        });
-        if (!parts.length) return '';
-        return '<div class="rule-hint" style="background:#f0f9ff;border-color:#bae6fd;"><span>📅 纳期：' + parts.join('　｜　') + '</span></div>';
     }
     function renderStudentDeadlineLine(student, stageId) {
         var pending = [];
@@ -2440,10 +2415,6 @@
         return true;
     }
     // 兼容旧调用：只有阶段六（5 项复核-品控）全过时自动进正式判责；其他阶段必须手动点按钮
-    function tryAdvanceStudent(s){
-        if(s && s.stage===5 && STAGES_DETAIL[5].checkCompletion(s)) return advanceStudentStage(s);
-        return false;
-    }
 
     // 2026-12-04：只迁移「现在在培」的老学员；已进档案馆的保持原 5 阶段显示
     function migrateStudentSop7(s){
@@ -2543,53 +2514,7 @@
     }
 
     function getFilteredStudents(){ return currentCity==="all"?students:students.filter(s=>s.site===currentCity); }
-    function downloadFile(fileData, fileName) { const link = document.createElement('a'); link.href = fileData; link.download = fileName; link.click(); }
-    function verifyAdminPassword(callback){ showPrompt("请输入管理员密码进行修改：", 'password').then(function(pwd){ if(pwd === ADMIN_PASSWORD) { callback(); } else if(pwd !== null) { showAlert("密码错误，修改失败！", '❌'); } }); }
 
-    function generateStageIssues(student, stageId) {
-        if(stageId===0){
-            let issues = [];
-            if(!student.stageProgress.theoryPassed) issues.push("理论学习未完成");
-            if(!student.stageProgress.onlinePassed) issues.push("线上考试未达标(需≥90分)");
-            if(!student.stageProgress.practicalPassed) issues.push("实操考试未通过");
-            return issues.length ? issues.join("；") : "无";
-        }
-        if(stageId===1){
-            let issues = [];
-            if(!student.stageProgress.manhattan) issues.push("曼哈顿系统未学习");
-            if(!student.stageProgress.athena) issues.push("雅典娜系统未学习");
-            if(!student.stageProgress.responsibility) issues.push("责任方详解未完成");
-            if(!student.stageProgress.judgment) issues.push("判责详解未掌握");
-            return issues.length ? issues.join("；") : "无";
-        }
-        if(stageId===2){
-            if(student.stageProgress.fullCheckPassed) return "无";
-            return `第${student.stageProgress.fullCheckAttempts+1}次考试通过率${student.stageProgress.fullCheckRate||0}%，未达到90%要求`;
-        }
-        if(stageId===3){
-            if(student.stageProgress.mockPassed) return "无";
-            return `第${student.stageProgress.mockAttempts+1}次考试通过率${student.stageProgress.mockRate||0}%，未达标`;
-        }
-        if(stageId===4){
-            if(student.stageProgress.graduatedFormal) return "无";
-            const wk = student.stageProgress.formalWeek;
-            if(student.stageProgress.returnFlag) return `已退回模拟判责阶段，原因：${student.returnReason||'连续两周未达标'}`;
-            if(wk<=3 && student.stageProgress.consecutiveFailWeeks>=1) {
-                var t2 = WEEK_TARGETS[Math.min(wk-2, WEEK_TARGETS.length-1)];
-                var lastEff = student.stageProgress.weeklyEff?.[wk-1] ?? student.stageProgress.historicalEff?.[wk-1] ?? 0;
-                var lastMis = student.stageProgress.weeklyMis?.[wk-1] ?? student.stageProgress.historicalMis?.[wk-1] ?? 0;
-                var effFail = lastEff < t2.minEff ? `人效：${lastEff}<${t2.minEff}` : '';
-                var misFail = lastMis > t2.maxError ? `失误：${lastMis}>${t2.maxError}` : '';
-                var detail = [effFail, misFail].filter(Boolean).join('，');
-                var failType = effFail ? '人效未达标' : '';
-                failType += (effFail && misFail) ? '且' : '';
-                failType += misFail ? '失误超标' : '';
-                return `第${wk-1}周${failType}（${detail}），已连续${student.stageProgress.consecutiveFailWeeks}周`;
-            }
-            return `第${wk}周考核中，请关注人效与失误目标`;
-        }
-        return "无";
-    }
     
     function generateStageSuggestions(student, stageId) {
         if(stageId===0){
@@ -4361,6 +4286,7 @@ location.reload();</pre>
     // ==================== 优学堂变动树（2026-12-06）====================
     // 维护约定：功能/规则/推送/云端任务/计算口径/权限有变动时，在 YXT_CHANGES 最前面追加一条。
     const YXT_CHANGES = [
+      {date:'2026-12-21', type:'优化', module:'代码清理', title:'清理死代码 66 个函数约 2,200 行', detail:'全量扫描「全文只出现声明一处」的无引用函数并连同连带孤儿一起删除：第一轮 43 个（旧判责量分页 UI、早期新人/旧流程、旧看板/趋势弹窗、旧学习计划/飞书通讯录搜索、旧上报包装等）+ 连带孤儿 23 个（① 12 个：旧模块3上传弹窗 switchModule3Period/closeModule3UploadModal/handleModule3Photo/aiRecognizePhoto/saveModule3FromModal/clearModule3Data、双周案例 getBiweeklyCases/saveBiweeklyCases、parseErrorSheet、renderGroupDetail、showExamGeneratedModal、showErrorPeriodSelector；② 11 个：老失误上传分析子系统 analyzeErrorData/renderAllErrorModules/getAvailableWeeksEA/getAvailableMonthsEA/getAvailableYearsEA/getErrorRowsInPeriodEA/openEASourceDetail/openCatDetailPopup/openDetailItemPopup/openEADetailView/openCatSubDetailPopup）；另删 3 个无用 window 导出（_panzeMergeRowsIntoCache / _panzeFetchLocal / _addToAutoPush）、未用变量 sheetMerges、残留 #panzePagination DOM。合计约 2,207 行、文件 2,446,206→2,303,949 字节；删除前回滚点 C:\\tmp\\index_before_deadclean_20261221.html。死代码扫描无引用函数归零，脚本块语法 6/6 通过，headless 行为回归全部 PASS。', version:'20261221.2', status:'local'},
       {date:'2026-12-21', type:'优化', module:'云端同步', title:'启动瘦身 + 打开自动清理 + 管理后台卡片先对时', detail:'① 学习地图相关数据（learningPlanData / lm_cache）、培训案例题库 trainingQuestionBankData 不再随启动同步预拉（管理员/游客都排除）；进学习地图时对比云端时间戳，有改动才拉取；培训案例题库改为和常规题库一致的按需加载（探 updated_at，10 分钟节流，变了才拉，本地为空立即拉）。② 每次打开自动清理过期/可重建缓存（qbimg_ / thumb_ / qb_src_backup_ / report_ / kbcover_ / 判责量日键本机副本 / 旧抽检缓存），字符数超过约 350 万时再清判责量缓存 / 学习地图缓存 / 看板缓存 / 旧报告。③ 管理后台判责量同步卡片、抽检量同步卡片进入时只探云端索引 updated_at（约 200 字节），没变不拉索引、不拉日键，变了才拉；索引不存在/探测失败回退原增量逻辑兜底。④ 云端 examHistoryData 清理：删测试试卷 4 份 + 2026-10-05 前且已过期且无作答 35 份（共 39 份，72→33 份，1.07M→724K 字符），有作答的保留、10/5 后到期未作答也保留；删除 id 写入 examDeletedIds 墓碑（50→89 条）；删前备份到 C:\\tmp\\exam_backup_20261221.json。', version:'20261221.2', status:'local'},
       {date:'2026-12-21', type:'修复', module:'云端同步', title:'同步报「云端拉取失败」+ 考试系统数据不更新', detail:'根因：本机 localStorage 接近 5M 字符上限，整表同步写入大 key（examHistoryData 等）抛 QuotaExceededError，被外层 catch 误报成「云端拉取失败」；考试记录 30 秒轮询写入失败后还提前推进了 _examCloudLastTime，导致今天的新考试不再更新。修复：① 启动同步排除 feishu_panze_日键（351 个/51 万字符）、kbcover_（19 个/46 万字符）、feishuSamplingCacheV*；② _lsCleanup 改为一次清完所有可重建缓存（新增 panzeSyncCacheV1、抽检缓存、lm_cache、判责量日键副本、旧封面等）；③ _syncPullAll 逐行 try/catch：失败先清理重试，仍失败跳过该行并提示「有 N 条因本机容量不足未写入」；④ _yxtPanelFetch 同样逐行保护、失败行不记时间戳下次重拉；⑤ 考试轮询改为写本机成功后才推进时间戳，容量不足清理重试。', version:'20261221.1', status:'local'},
       {date:'2026-12-19', type:'更新', module:'案例库', title:'草稿审核页图片可点 ✕ 删除', detail:'「生成培训案例考题」审核草稿里，每张题目图/解析图右上角加 ✕ 按钮，点了就从草稿里删掉该图（先收集当前编辑内容再重画，不丢改动）；入库仍只带第 1 张，删掉首张后剩余自动顶替，全删则入库不带图。手动生成和 ?trainreview 自动草稿共用同一审核页。', version:'20261221.1', status:'local'},
@@ -4681,7 +4607,6 @@ location.reload();</pre>
                 <div class="report-title" style="display:flex;justify-content:space-between;align-items:center;">📊 判责量同步记录 <div style="display:flex;gap:8px;align-items:center;"><button id="panzeSyncBtn" onclick="manualPanzeUpload()" style="background:#fef3c7;border:1px solid #f59e0b;padding:5px 12px;border-radius:20px;cursor:pointer;font-size:0.78rem;font-weight:600;color:#b45309;white-space:nowrap;">📥 一键同步</button><input id="panzeSearch" type="text" placeholder="🔍 搜索日期或人名..." oninput="window.renderPanzeTree()" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;width:200px;"><span style="font-size:0.7rem;color:#94a3b8;cursor:pointer;" onclick="toggleAdminDetail('panzeDetail')">收起 ▲</span></div></div>
                 <div id="panzeSiteFilter" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px;"></div>
                 <div id="panzeDetailTable"></div>
-                <div id="panzePagination" class="pagination"></div>
             </div>
             <!-- 抽检量详情 -->
             <div id="samplingDetail" class="report-box" style="display:none;margin-top:16px;">
@@ -5020,18 +4945,6 @@ location.reload();</pre>
             }
             return { list: list, added: added };
         }
-        // 顶层管理员启动块用：合并进缓存 + 内存（不渲染），随后进后台时由 refreshPanzeStatus 渲染
-        window._panzeMergeRowsIntoCache = function(rows) {
-            try {
-                var r = _panzeMergeRows(rows);
-                window._panzeAllData = r.list.slice();
-                return r.added;
-            } catch(e) { return 0; }
-        };
-        // 2026-09-13：顶层启动块里原本直接写 fetchPanzeLocal()，但本函数定义在 renderAdminPanel
-        //   作用域内、顶层访问不到 → 404/402 走本地兜底时抛 ReferenceError，被 .catch 再吞一次，
-        //   本地兜底实际是死代码。暴露到 window 让它真正可用。
-        window._panzeFetchLocal = function() { try { fetchPanzeLocal(); } catch(e) {} };
         // 用列表渲染卡片数字+详情表格（本地渲染，毫秒级）
         function _paintPanzeCard(dateStr, count, total) {
             var countEl = document.getElementById('panzeCount');
@@ -5134,35 +5047,18 @@ location.reload();</pre>
                 }
             }).catch(function(){ fetchPanzeLocal(); });
         }
-        // 索引说变了：只拉「缓存最新日及之后」的日键（很少几条）；本机没缓存时只拉索引最新那一天
+        // 索引说变了 / 本机缓存缺最新日：只拉「缓存最新日及之后」的日键（很少几条）
         function _panzePullAfterCache(cached, meta) {
             var latestCached = (cached && cached.data && cached.data.length) ? cached.data[0].date : '';
+            if (!latestCached) return Promise.resolve();
             var panzeUrl = SUPABASE_URL + '/rest/v1/app_data?key=like.feishu_panze_2026*&select=key,value&order=key.desc';
-            if (latestCached) panzeUrl += '&key=gte.feishu_panze_' + latestCached;
-            else if (meta && meta.lastDate) panzeUrl += '&key=eq.feishu_panze_' + meta.lastDate;
-            else return _panzeLegacyPull(cached);
+            panzeUrl += '&key=gte.feishu_panze_' + latestCached;
             return fetch(panzeUrl, {
                 headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
             }).then(function(r){return r.json();}).then(function(rows){
                 if (!Array.isArray(rows)) { _panzeLegacyPull(cached); return; }
-                if (latestCached) {
-                    var _m = _panzeMergeRows(rows);
-                    if (_m.list && _m.list.length) renderPanzeData(_m.list);
-                } else {
-                    // 本机没有判责量缓存：只把索引最新那一天放进内存渲染，
-                    // 不写 panzeSyncCacheV1 / 不上云（避免用 1 天缓存覆盖云端管理员全量缓存）
-                    var _list = [];
-                    (rows || []).forEach(function(r) {
-                        try {
-                            if (!r || String(r.key || '').indexOf('feishu_panze_') !== 0) return;
-                            var ds = String(r.key).replace('feishu_panze_', '');
-                            if (ds === 'latest') return;
-                            var mm = (JSON.parse(r.value) || {}).map || {};
-                            _list.push({ date: ds, count: Object.keys(mm).length, total: panzeMapTotal(mm), map: mm });
-                        } catch(e) {}
-                    });
-                    if (_list.length) renderPanzeData(_list);
-                }
+                var _m = _panzeMergeRows(rows);
+                if (_m.list && _m.list.length) renderPanzeData(_m.list);
                 if (meta && meta.lastDate) {
                     var top = window._panzeAllData && window._panzeAllData[0];
                     if (!top || top.date < meta.lastDate) _paintPanzeCard(meta.lastDate, meta.count, meta.total);
@@ -5176,7 +5072,7 @@ location.reload();</pre>
             var meta = _panzeGetMeta();
             if (meta && meta.lastDate) {
                 var topLocal = window._panzeAllData && window._panzeAllData[0];
-                if (!topLocal || topLocal.date < meta.lastDate) _paintPanzeCard(meta.lastDate, meta.count, meta.total);
+                if (!topLocal || topLocal.date <= meta.lastDate) _paintPanzeCard(meta.lastDate, meta.count, meta.total);
             }
             // 2. 先只探云端索引 updated_at（几百字节）：没变就不拉索引、不拉日键
             //    （每次进入管理后台只探一次；手动同步/详情强制时可再探，1.5 秒内防抖）
@@ -5272,55 +5168,6 @@ location.reload();</pre>
                     }, 3000);
                 });
         };
-
-        function renderPanzePage(page) {
-            var tableEl = document.getElementById('panzeDetailTable');
-            var pagEl = document.getElementById('panzePagination');
-            var searchVal = (document.getElementById('panzeSearch')||{}).value || '';
-            var filtered = window._panzeAllData.filter(function(d){ return !searchVal || d.date.indexOf(searchVal) >= 0 || Object.keys(d.map).some(function(n){ return n.indexOf(searchVal) >= 0; }); });
-            var pageSize = 10;
-            var totalPages = Math.ceil(filtered.length / pageSize) || 1;
-            if (page > totalPages) page = totalPages;
-            var start = (page - 1) * pageSize;
-            var pageData = filtered.slice(start, start + pageSize);
-            if (!tableEl) return;
-            if (pageData.length === 0) { tableEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:20px;">无匹配记录</div>'; pagEl.innerHTML = ''; return; }
-            var html = '<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="padding:8px;text-align:center;width:33%;">日期</th><th style="padding:8px;text-align:center;width:33%;">人数</th><th style="padding:8px;text-align:center;width:33%;">判责量</th></tr></thead><tbody>';
-            pageData.forEach(function(d){
-                html += '<tr class="panze-row" data-date="' + escapeHtml(d.date) + '" style="cursor:pointer;border-bottom:1px solid #eef2f6;" onclick="window.showPanzeDetailPopup(\'' + escapeJsInAttr(d.date) + '\')"><td style="padding:8px;text-align:center;color:#2a5298;text-decoration:underline;">' + d.date + '</td><td style="padding:8px;text-align:center;font-weight:600;">' + d.count + '人</td><td style="padding:8px;text-align:center;">' + d.total + '</td></tr>';
-            });
-            html += '</tbody></table>';
-            tableEl.innerHTML = html;
-            var pagHtml = '<span style="font-size:0.8rem;color:#5e6f8d;">共' + filtered.length + '条</span> ';
-            for (var p = 1; p <= totalPages; p++) {
-                pagHtml += '<button onclick="window.renderPanzePage(' + p + ')" style="' + (p === page ? 'background:#2a5298;color:white;' : '') + '">' + p + '</button>';
-            }
-            pagEl.innerHTML = pagHtml;
-        }
-        window.renderPanzePage = renderPanzePage;
-        window.showPanzeDetailPopup = showPanzeDetailPopup;
-        function showPanzeDetailPopup(date) {
-            var item = window._panzeAllData.find(function(d){ return d.date === date; });
-            if (!item) return;
-            var searchVal = (document.getElementById('panzeSearch')||{}).value || '';
-            var entries = Object.entries(item.map).sort(function(a,b){ return panzeEntryTotal(b[1]) - panzeEntryTotal(a[1]); });
-            var html = '<div class="modal-overlay" id="panzePopup" onclick="if(event.target===this)this.remove()"><div class="modal-container" style="max-width:820px;"><div class="modal-header"><span>📊 ' + date + ' 判责量详情</span><button class="modal-close-btn" onclick="document.getElementById(\'panzePopup\').remove()">✕</button></div><div class="modal-body" style="max-height:70vh;overflow-y:auto;"><table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:16%;"><col style="width:10%;"><col style="width:74%;"></colgroup><tr style="background:#f8fafc;font-weight:600;"><th style="padding:6px 10px;text-align:center;">名字</th><th style="padding:6px 10px;text-align:center;">判责量</th><th style="padding:6px 10px;text-align:center;">品类明细</th></tr>';
-            entries.forEach(function(e){
-                var highlight = searchVal && e[0].indexOf(searchVal) >= 0;
-                var total = panzeEntryTotal(e[1]);
-                var catsHtml = '';
-                if (e[1] && typeof e[1] === 'object') {
-                    var cats = Object.entries(e[1]).sort(function(a,b){ return b[1] - a[1]; });
-                    catsHtml = cats.map(function(c){
-                        return '<span class="product-tag" style="' + getProductStyle(c[0]) + 'padding:2px 8px;border-radius:10px;font-size:0.7rem;margin:2px 4px;display:inline-block;white-space:nowrap;">' + escapeHtml(c[0]) + ' ×' + c[1] + '</span>';
-                    }).join(' ');
-                }
-                html += '<tr style="border-bottom:1px solid #eef2f6;' + (highlight ? 'background:#fff3cd;font-weight:700;' : '') + '"><td style="padding:6px 10px;text-align:center;word-break:break-all;">' + escapeHtml(e[0]) + '</td><td style="padding:6px 10px;text-align:center;font-weight:600;">' + total + '</td><td style="padding:6px 10px;text-align:left;">' + (catsHtml || '<span style="color:#94a3b8;font-size:0.7rem;">无品类数据</span>') + '</td></tr>';
-            });
-            html += '</table></div></div></div>';
-            var old = document.getElementById('panzePopup'); if (old) old.remove();
-            document.body.insertAdjacentHTML('beforeend', html);
-        }
 
         // ==================== 判责量同步记录：年/月/日树（2026-12-12）====================
         // 轻量索引 feishu_panze_index：{updatedAt, days:[{date,total,people:{name:count}}]}
@@ -7554,358 +7401,12 @@ location.reload();</pre>
         return card;
     }
 
-    function openModule3UploadModal(type) {
-        if (currentAnalysisType === 'custom') { showToast('❌ 自定义模式不支持上传识别', 'error'); return; }
-        const pr = window._analysisPeriodRanges || [];
-        if (!pr.length) { showToast('❌ 暂无分析周期数据', 'error'); return; }
-        const title = type === 'chouJian' ? '📷 抽检量识别' : '📷 判责量识别';
-        const storageKey = type === 'chouJian' ? 'chouJianMap' : 'panZeMap';
-
-        let allData = {};
-        try { allData = JSON.parse(localStorage.getItem(MODULE3_STORAGE_KEY) || '{}'); } catch(e) {}
-
-        // 期数选择器（与模块1准确率一模一样）
-        let periodTabsHtml = '<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">';
-        pr.forEach((p, idx) => {
-            const label = idx === 0 ? '本期' : p.periodName;
-            const periodD = allData[p.periodKey] || {};
-            const hasData = periodD[storageKey] && Object.keys(periodD[storageKey]).length > 0;
-            const dot = hasData ? ' 🟢' : '';
-            const active = idx === 0 ? 'background:#1f3a6b;color:white;' : 'background:#eef2ff;color:#1f3a6b;border:1px solid #cbd5e1;';
-            periodTabsHtml += '<button class="m3PeriodTab" data-period-key="' + p.periodKey + '" data-period-label="' + label + '" data-type="' + type + '" onclick="switchModule3Period(this,' + idx + ',\'' + type + '\')" style="' + active + 'padding:6px 14px;border-radius:20px;cursor:pointer;font-size:0.8rem;font-weight:600;border:none;">' + label + dot + '</button>';
-        });
-        periodTabsHtml += '</div>';
-
-        // 本期已有数据
-        const firstPeriodKey = pr[0].periodKey;
-        const firstData = allData[firstPeriodKey] || {};
-        const firstMap = firstData[storageKey] || {};
-        const firstNames = Object.keys(firstMap);
-
-        let existingHtml = '';
-        if (firstNames.length > 0) {
-            existingHtml = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.8rem;">';
-            existingHtml += '<div style="font-weight:600;color:#166534;margin-bottom:6px;">✅ 当前已有数据（' + firstNames.length + '人）</div>';
-            existingHtml += '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
-            firstNames.forEach(n => { existingHtml += '<span style="background:#dcfce7;padding:2px 8px;border-radius:12px;font-size:0.75rem;">' + escapeHtml(n) + ': ' + firstMap[n] + '</span>'; });
-            existingHtml += '</div></div>';
-        }
-
-        // 照片上传区
-        let uploadHtml = '<div style="margin-bottom:14px;">';
-        uploadHtml += '<div style="font-weight:600;font-size:0.85rem;color:#1f3a6b;margin-bottom:8px;">📤 上传照片自动识别</div>';
-        uploadHtml += '<div style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">上传截图后点击「🤖 AI识别」自动填入数据</div>';
-        uploadHtml += '<div style="border:2px dashed #cbd5e1;border-radius:12px;padding:20px;text-align:center;cursor:pointer;transition:0.2s;" onclick="document.getElementById(\'module3PhotoInput\').click()">';
-        uploadHtml += '<div style="font-size:1.5rem;margin-bottom:6px;">📷</div>';
-        uploadHtml += '<div style="font-size:0.8rem;color:#6b7280;">点击选择图片</div>';
-        uploadHtml += '</div>';
-        uploadHtml += '<input type="file" id="module3PhotoInput" accept="image/*" style="display:none;" onchange="handleModule3Photo(this, \'' + type + '\')">';
-        uploadHtml += '<div id="module3PhotoPreview" style="margin-top:8px;display:none;"><img id="module3PhotoImg" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid #e2e8f0;"></div>';
-        uploadHtml += '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;">';
-        uploadHtml += '<button id="btnAiRecognize" onclick="aiRecognizePhoto(\'' + type + '\')" style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;border:none;padding:8px 18px;border-radius:20px;cursor:pointer;font-size:0.82rem;font-weight:600;display:none;">🤖 AI识别</button>';
-        uploadHtml += '<span id="aiRecognizeStatus" style="font-size:0.78rem;color:#6b7280;"></span>';
-        uploadHtml += '</div></div>';
-
-        // 文本输入区
-        let manualHtml = '<div style="margin-bottom:14px;">';
-        manualHtml += '<div style="font-weight:600;font-size:0.85rem;color:#1f3a6b;margin-bottom:8px;">📝 手动输入 / 粘贴文本</div>';
-        manualHtml += '<div style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">格式：每行一条"人名 数值"，如"陈毅军 96"</div>';
-        manualHtml += '<textarea id="module3TextInput" rows="6" style="width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:10px;font-size:0.82rem;resize:vertical;font-family:inherit;" placeholder="陈毅军 96&#10;李忠林 50&#10;张三 80"></textarea>';
-        manualHtml += '</div>';
-
-        let footerHtml = '<div style="display:flex;gap:10px;justify-content:flex-end;">';
-        footerHtml += '<button onclick="clearModule3Data(\'' + type + '\')" style="background:#fef2f2;border:1px solid #fca5a5;color:#c0392b;padding:8px 16px;border-radius:20px;cursor:pointer;font-size:0.82rem;">🗑️ 清空' + (type === 'chouJian' ? '抽检量' : '判责量') + '数据</button>';
-        footerHtml += '<button onclick="saveModule3FromModal(\'' + type + '\')" style="background:#1f3a6b;color:white;border:none;padding:8px 20px;border-radius:20px;cursor:pointer;font-size:0.82rem;font-weight:600;">💾 确认保存</button>';
-        footerHtml += '</div>';
-
-        const m = '<div class="modal-overlay" id="module3UploadModal">' +
-            '<div class="modal-container" style="max-width:600px;">' +
-            '<div class="modal-header"><span>' + title + '</span><button class="modal-close-btn" onclick="closeModule3UploadModal()">✕</button></div>' +
-            '<div class="modal-body" style="padding:16px;">' +
-            periodTabsHtml +
-            '<div id="m3ExistingData">' + existingHtml + '</div>' +
-            uploadHtml +
-            manualHtml +
-            footerHtml +
-            '</div></div></div>';
-        const old = document.getElementById('module3UploadModal');
-        if (old) old.remove();
-        document.body.insertAdjacentHTML('beforeend', m);
-
-        // 记录当前选中的期
-        window._m3CurrentPeriodKey = firstPeriodKey;
-        window._m3CurrentPeriodLabel = '本期';
-
-        // 首次打开时预填已有数据到textarea
-        if (firstNames.length > 0) {
-            const textArea = document.getElementById('module3TextInput');
-            if (textArea) {
-                let fillText = '';
-                firstNames.forEach(n => { fillText += n + ' ' + firstMap[n] + '\n'; });
-                textArea.value = fillText.trim();
-            }
-        }
-    }
 
     // 切换期数（与模块1准确率逻辑一致）
-    function switchModule3Period(btn, idx, type) {
-        const pr = window._analysisPeriodRanges || [];
-        if (!pr[idx]) return;
-        window._m3CurrentPeriodKey = pr[idx].periodKey;
-        window._m3CurrentPeriodLabel = idx === 0 ? '本期' : pr[idx].periodName;
-        const storageKey = type === 'chouJian' ? 'chouJianMap' : 'panZeMap';
 
-        // 更新tab样式
-        document.querySelectorAll('.m3PeriodTab').forEach(t => {
-            t.style.background = '#eef2ff';
-            t.style.color = '#1f3a6b';
-            t.style.border = '1px solid #cbd5e1';
-        });
-        btn.style.background = '#1f3a6b';
-        btn.style.color = 'white';
-        btn.style.border = 'none';
 
-        // 更新已有数据区
-        let allData = {};
-        try { allData = JSON.parse(localStorage.getItem(MODULE3_STORAGE_KEY) || '{}'); } catch(e) {}
-        const periodD = allData[pr[idx].periodKey] || {};
-        const dataMap = periodD[storageKey] || {};
-        const names = Object.keys(dataMap);
-        const container = document.getElementById('m3ExistingData');
-        if (!container) return;
-        if (names.length > 0) {
-            let html = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.8rem;">';
-            html += '<div style="font-weight:600;color:#166534;margin-bottom:6px;">✅ 当前已有数据（' + names.length + '人）</div>';
-            html += '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
-            names.forEach(n => { html += '<span style="background:#dcfce7;padding:2px 8px;border-radius:12px;font-size:0.75rem;">' + escapeHtml(n) + ': ' + dataMap[n] + '</span>'; });
-            html += '</div></div>';
-            container.innerHTML = html;
-        } else {
-            container.innerHTML = '';
-        }
-        // 同步更新文本框
-        const textArea = document.getElementById('module3TextInput');
-        if (textArea) {
-            if (names.length > 0) {
-                let fillText = '';
-                names.forEach(n => { fillText += n + ' ' + dataMap[n] + '\n'; });
-                textArea.value = fillText.trim();
-            } else {
-                textArea.value = '';
-            }
-        }
-    }
-
-    function closeModule3UploadModal() {
-        const modal = document.getElementById('module3UploadModal');
-        if (modal) modal.remove();
-    }
-
-    function handleModule3Photo(input, type) {
-        const file = input.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const previewDiv = document.getElementById('module3PhotoPreview');
-            const img = document.getElementById('module3PhotoImg');
-            if (previewDiv && img) { img.src = e.target.result; previewDiv.style.display = 'block'; }
-            const btn = document.getElementById('btnAiRecognize');
-            if (btn) btn.style.display = 'inline-block';
-            const status = document.getElementById('aiRecognizeStatus');
-            if (status) status.textContent = '图片已加载，点击「🤖 AI识别」自动填入';
-        };
-        reader.readAsDataURL(file);
-    }
 
     // ===== Coze API AI识别 =====
-    async function aiRecognizePhoto(type) {
-        showToast('⏳ 开始识别（' + type + '）...', 'info');
-        const img = document.getElementById('module3PhotoImg');
-        const btn = document.getElementById('btnAiRecognize');
-        const status = document.getElementById('aiRecognizeStatus');
-        if (!img || !img.src) { showToast('❌ 请先上传图片', 'error'); if (status) status.textContent = '❌ 请先选择图片'; return; }
-
-        btn.disabled = true;
-        btn.style.opacity = '0.6';
-        status.textContent = '⏳ 正在上传图片...';
-
-        try {
-            // 1. 将base64转为Blob并上传到Coze
-            const base64Data = img.src.split(',')[1];
-            const mimeMatch = img.src.match(/data:(image\/\w+);/);
-            const mime = mimeMatch ? mimeMatch[1] : 'image/png';
-            const byteChars = atob(base64Data);
-            const byteArrays = [];
-            for (let offset = 0; offset < byteChars.length; offset += 512) {
-                const slice = byteChars.slice(offset, offset + 512);
-                const byteNumbers = new Array(slice.length);
-                for (let i = 0; i < slice.length; i++) byteNumbers[i] = slice.charCodeAt(i);
-                byteArrays.push(new Uint8Array(byteNumbers));
-            }
-            const blob = new Blob(byteArrays, { type: mime });
-            const ext = mime.split('/')[1] || 'png';
-
-            const formData = new FormData();
-            formData.append('file', blob, 'photo.' + ext);
-
-            const uploadRes = await fetch('https://api.coze.cn/v1/files/upload', {
-                method: 'POST',
-                headers: { 'Authorization': 'Bearer ' + COZE_PAT },
-                body: formData
-            });
-            const uploadData = await uploadRes.json();
-            if (uploadData.code !== 0) { throw new Error('上传失败: ' + (uploadData.msg || JSON.stringify(uploadData))); }
-            const fileId = uploadData.data.id;
-            status.textContent = '⏳ 图片已上传，正在AI识别...';
-
-            // 2. 发起对话
-            const typeLabel = type === 'chouJian' ? '抽检量' : '判责量';
-            const chatRes = await fetch('https://api.coze.cn/v3/chat', {
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + COZE_PAT,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    bot_id: COZE_BOT_ID,
-                    user_id: 'zhixun_user',
-                    stream: true,
-                    auto_save_history: false,
-                    additional_messages: [{
-                        role: 'user',
-                        content: JSON.stringify([
-                            { type: 'text', text: '请识别这张截图中的' + typeLabel + '数据，提取姓名和对应的数字，返回JSON格式：[{"name":"姓名","value":数字}]' },
-                            { type: 'image', file_id: fileId }
-                        ]),
-                        content_type: 'object_string'
-                    }]
-                })
-            });
-
-            // 3. 读取SSE流式响应
-            if (!chatRes.ok) {
-                const errText = await chatRes.text();
-                throw new Error('对话请求失败(' + chatRes.status + '): ' + errText.substring(0, 300));
-            }
-            let aiReply = '';
-            let currentEvent = '';
-            let allEvents = [];
-            const reader = chatRes.body.getReader();
-            const decoder = new TextDecoder();
-            let sseBuffer = '';
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                sseBuffer += decoder.decode(value, { stream: true });
-                const lines = sseBuffer.split('\n');
-                sseBuffer = lines.pop() || '';
-                for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (!trimmed) { currentEvent = ''; continue; }
-                    // SSE标准格式：event行
-                    if (trimmed.startsWith('event:')) {
-                        currentEvent = trimmed.slice(6).trim();
-                        continue;
-                    }
-                    // data行
-                    if (!trimmed.startsWith('data:')) continue;
-                    const dataStr = trimmed.slice(5).trim();
-                    if (dataStr === '[DONE]') continue;
-                    try {
-                        const parsed = JSON.parse(dataStr);
-                        // 兼容两种SSE格式：
-                        // 格式1: data行JSON内含event字段 + data字段嵌套
-                        // 格式2: event单独一行，data行JSON直接是消息对象
-                        const eventName = parsed.event || currentEvent;
-                        allEvents.push(eventName);
-                        const msgData = parsed.data || parsed; // 格式2直接就是消息对象
-                        // 收集assistant的answer完成消息
-                        if (eventName === 'conversation.message.completed' && msgData.role === 'assistant' && msgData.type === 'answer' && msgData.content) {
-                            aiReply = msgData.content;
-                        }
-                    } catch(e) {}
-                }
-            }
-            if (!aiReply) {
-                throw new Error('AI未返回有效内容（事件: ' + allEvents.join(', ') + '）');
-            }
-
-            // 5. 解析AI返回的JSON
-            // AI识别名字智能修正：精确映射 + 基于名单的模糊匹配
-            const aiNameFix = {'吴晖':'吴辉','樊昱舜':'樊景舜','樊慧舞':'樊景舜','李思林':'李忠林','姜钧琪':'麦钧淇','姜钧淇':'麦钧淇'};
-            const validNames = getStaffRosterNames(); // 标准名以管理后台人员管理为准
-            // 计算两个字符串的编辑距离
-            function levenshtein(a, b) {
-                const m = a.length, n = b.length;
-                const dp = Array.from({length: m+1}, (_, i) => [i]);
-                for (let j = 1; j <= n; j++) dp[0][j] = j;
-                for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
-                    dp[i][j] = Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
-                }
-                return dp[m][n];
-            }
-            // 智能修正名字：精确映射 → 名单内直接匹配 → 模糊匹配（编辑距离<=1）
-            function fixRecognizedName(name) {
-                name = name.trim();
-                if (!name) return name;
-                // 1. 精确映射
-                if (aiNameFix[name]) return aiNameFix[name];
-                // 2. 已在名单中，无需修正
-                if (validNames.includes(name)) return name;
-                // 3. 模糊匹配：找名单中编辑距离最小且<=1的名字
-                let bestName = null, bestDist = 999;
-                for (const valid of validNames) {
-                    const d = levenshtein(name, valid);
-                    if (d < bestDist) { bestDist = d; bestName = valid; }
-                }
-                if (bestDist <= 1 && bestName) return bestName; // 差1个字自动修正
-                return name; // 差太多则不修正，原样保留
-            }
-            let parsed = {};
-            const jsonMatch = aiReply.match(/\[[\s\S]*?\]/);
-            if (jsonMatch) {
-                try {
-                    const arr = JSON.parse(jsonMatch[0]);
-                    arr.forEach(item => {
-                        let name = (item.name || '').trim();
-                        name = fixRecognizedName(name);
-                        const val = parseFloat(item.value || item.count || item.number || 0);
-                        if (name && !isNaN(val)) parsed[name] = val;
-                    });
-                } catch(e) {
-                    // JSON解析失败，尝试逐行解析
-                }
-            }
-            // 如果JSON没解析到，尝试逐行文本解析
-            if (Object.keys(parsed).length === 0) {
-                parsed = parseModule3Text(aiReply);
-                // 逐行解析的结果也应用名字修正
-                const fixedParsed = {};
-                for (const [oldN, val] of Object.entries(parsed)) {
-                    const fixed = fixRecognizedName(oldN);
-                    fixedParsed[fixed] = val;
-                }
-                parsed = fixedParsed;
-            }
-            if (Object.keys(parsed).length === 0) { throw new Error('未能从AI回复中提取有效数据\nAI回复: ' + aiReply.substring(0, 200)); }
-
-            // 6. 自动填入文本框
-            const textArea = document.getElementById('module3TextInput');
-            if (textArea) {
-                let fillText = '';
-                Object.entries(parsed).forEach(([name, val]) => { fillText += name + ' ' + val + '\n'; });
-                textArea.value = fillText.trim();
-            }
-            status.textContent = '✅ 识别成功！已填入 ' + Object.keys(parsed).length + ' 条数据，确认后点「💾 确认保存」';
-
-        } catch(err) {
-            status.textContent = '❌ ' + err.message;
-            console.error('AI识别错误:', err);
-        } finally {
-            btn.disabled = false;
-            btn.style.opacity = '1';
-        }
-    }
 
     // 初审准确率 - 弹出识别窗口
     function showAccRateModal() {
@@ -8517,81 +8018,7 @@ location.reload();</pre>
         return map;
     }
 
-    function saveModule3FromModal(type) {
-        const textArea = document.getElementById('module3TextInput');
-        const text = textArea ? textArea.value : '';
-        const parsed = parseModule3Text(text);
-        if (Object.keys(parsed).length === 0) { alert('未检测到有效数据，请输入或上传照片'); return; }
-        const pk = window._m3CurrentPeriodKey || getModule3CurrentPeriodKey();
-        const periodData = getModule3PeriodData(pk);
-        const storageKey = type === 'chouJian' ? 'chouJianMap' : 'panZeMap';
-        if (!periodData[storageKey]) periodData[storageKey] = {};
-        Object.assign(periodData[storageKey], parsed);
-        saveModule3PeriodData(pk, periodData);
-        logAdminAction('数据看板', '保存识别结果', type === 'chouJian' ? '抽检量' : '判责量');
 
-        // 刷新弹窗（绿点+已有数据区）
-        const allTabs = document.querySelectorAll('.m3PeriodTab');
-        const pr = window._analysisPeriodRanges || [];
-        let allData = {};
-        try { allData = JSON.parse(localStorage.getItem(MODULE3_STORAGE_KEY) || '{}'); } catch(e) {}
-        // 更新绿点
-        allTabs.forEach((t, i) => {
-            const tpk = pr[i] ? pr[i].periodKey : '';
-            const pd = allData[tpk] || {};
-            const hasData = pd[storageKey] && Object.keys(pd[storageKey]).length > 0;
-            const label = t.dataset.periodLabel || '';
-            t.textContent = label + (hasData ? ' 🟢' : '');
-        });
-        // 更新已有数据区
-        const curPd = allData[pk] || {};
-        const curMap = curPd[storageKey] || {};
-        const curNames = Object.keys(curMap);
-        const container = document.getElementById('m3ExistingData');
-        if (container && curNames.length > 0) {
-            let html = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.8rem;">';
-            html += '<div style="font-weight:600;color:#166534;margin-bottom:6px;">✅ 当前已有数据（' + curNames.length + '人）</div>';
-            html += '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
-            curNames.forEach(n => { html += '<span style="background:#dcfce7;padding:2px 8px;border-radius:12px;font-size:0.75rem;">' + escapeHtml(n) + ': ' + curMap[n] + '</span>'; });
-            html += '</div></div>';
-            container.innerHTML = html;
-        }
-
-        const status = document.getElementById('aiRecognizeStatus');
-        if (status) status.textContent = '✅ 已保存 ' + Object.keys(parsed).length + ' 条数据';
-        refreshModule3Card();
-        if (typeof window._doAnalysis === 'function') window._doAnalysis(currentAnalysisType || 'week');
-    }
-
-    function clearModule3Data(type) {
-        const pk = window._m3CurrentPeriodKey || getModule3CurrentPeriodKey();
-        const periodData = getModule3PeriodData(pk);
-        const storageKey = type === 'chouJian' ? 'chouJianMap' : 'panZeMap';
-        periodData[storageKey] = {};
-        saveModule3PeriodData(pk, periodData);
-        logAdminAction('数据看板', '清空识别数据', type === 'chouJian' ? '抽检量' : '判责量');
-
-        // 刷新弹窗
-        const allTabs = document.querySelectorAll('.m3PeriodTab');
-        const pr = window._analysisPeriodRanges || [];
-        let allData = {};
-        try { allData = JSON.parse(localStorage.getItem(MODULE3_STORAGE_KEY) || '{}'); } catch(e) {}
-        allTabs.forEach((t, i) => {
-            const tpk = pr[i] ? pr[i].periodKey : '';
-            const pd = allData[tpk] || {};
-            const hasData = pd[storageKey] && Object.keys(pd[storageKey]).length > 0;
-            const label = t.dataset.periodLabel || '';
-            t.textContent = label + (hasData ? ' 🟢' : '');
-        });
-        // 清空文本框
-        const textArea = document.getElementById('module3TextInput');
-        if (textArea) textArea.value = '';
-        const container = document.getElementById('m3ExistingData');
-        if (container) container.innerHTML = '';
-
-        refreshModule3Card();
-        if (typeof window._doAnalysis === 'function') window._doAnalysis(currentAnalysisType || 'week');
-    }
 
     // 初审准确率自动计算：(判责量 - 失误量) / 判责量 × 100%（全局可用）
     function getReviewerAccRateAuto(name, pzMap, mkMap) {
@@ -9781,29 +9208,6 @@ location.reload();</pre>
         return null;
     }
     
-    function getLastWeekRange() {
-        const now = new Date();
-        now.setHours(0, 0, 0, 0);
-        let dayOfWeek = now.getDay();
-        if (dayOfWeek === 0) dayOfWeek = 7;
-        const lastWeekSunday = new Date(now);
-        lastWeekSunday.setDate(now.getDate() - dayOfWeek);
-        lastWeekSunday.setHours(0, 0, 0, 0);
-        const lastWeekMonday = new Date(lastWeekSunday);
-        lastWeekMonday.setDate(lastWeekSunday.getDate() - 6);
-        lastWeekMonday.setHours(0, 0, 0, 0);
-        const formatDate = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        const toDateNum = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-        return {
-            start: formatDate(lastWeekMonday),
-            end: formatDate(lastWeekSunday),
-            startDateNum: toDateNum(lastWeekMonday),
-            endDateNum: toDateNum(lastWeekSunday),
-            startDate: lastWeekMonday,
-            endDate: lastWeekSunday,
-            periodName: getWeekLabel(lastWeekMonday)
-        };
-    }
     
     function getLastMonthRange() {
         const now = new Date();
@@ -9864,25 +9268,6 @@ location.reload();</pre>
         return stats;
     }
     
-    function getSamplingMonthlyStats(rows, dateColumn, periodRanges) {
-        const stats = { total: {} };
-        rows.forEach(row => {
-            const source = row['来源'] || row['source'] || '';
-            if (!source || !source.includes('抽检')) return;
-            const dateValue = row[dateColumn];
-            if (!dateValue) return;
-            const rowDate = parseDate(dateValue);
-            if (!rowDate) return;
-            for (let i = 0; i < periodRanges.length; i++) {
-                const period = periodRanges[i];
-                if (rowDate >= period.startDate && rowDate <= period.endDate) {
-                    stats.total[period.periodKey] = (stats.total[period.periodKey] || 0) + 1;
-                    break;
-                }
-            }
-        });
-        return stats;
-    }
     
     function filterCustomDateData(rows, dateColumn, startDate, endDate) {
         if (!dateColumn) return { filteredRows: rows, isFiltered: false, filteredCount: rows.length, totalCount: rows.length };
@@ -10036,11 +9421,6 @@ location.reload();</pre>
     }
     
     // 按排名渐变色（保留兼容）
-    function getColorByRank(rank, maxRank) {
-        if (maxRank <= 1) return '#27ae60';
-        const hue = (rank - 1) / (maxRank - 1) * 120;
-        return `hsl(${hue}, 70%, 55%)`;
-    }
     
     // 通用百分比比例条：数字 + 迷你比例条（列内相对着色）
     function renderPercentBar(percent, minPercent, maxPercent) {
@@ -10111,9 +9491,6 @@ location.reload();</pre>
         document.addEventListener('mouseup', onUp);
     }
     
-    function renderProgressBar(percentage, rank, maxRank) {
-        return renderPercentBar(percentage);
-    }
     
     // drawSparkline函数 - 迷你趋势曲线图
     function drawSparkline(canvasId, data, width = 100) {
@@ -10732,74 +10109,6 @@ location.reload();</pre>
         modalElement.addEventListener('click', (e) => { if (e.target === modalElement) modalElement.remove(); });
     }
     
-    function renderTop3WarningHorizontal(persona) {
-        if (!persona.topPersonnel || persona.topPersonnel.length === 0) return '<div class="empty-placeholder">暂无数据</div>';
-
-        // 读取初审准确率（从飞书数据自动计算）
-        const pr = window._analysisPeriodRanges || [];
-
-        // 读取抽检准确率（模块3）
-        const module3PeriodData = getModule3PeriodData(thisPeriodKey);
-        let mistakeMapData = {};
-        try { mistakeMapData = JSON.parse(localStorage.getItem('samplingModule3MistakeMap') || '{}'); } catch(e) {}
-        const displayNameFix = {'吴晖':'吴辉','樊昱舜':'樊景舜','樊慧舞':'樊景舜','李思林':'李忠林','姜钧琪':'麦钧淇','姜钧淇':'麦钧淇','雍彬彬':null};
-        function fixNK(map) { const f = {}; for (const [k,v] of Object.entries(map)) { const nk = displayNameFix[k] !== undefined ? displayNameFix[k] : k; if (nk === null) continue; f[nk] = v; } return f; }
-        // 抽检量唯一来源：线上/实物表F列（初审人）按人计数（G列是抽检人，不计入）
-        const cjMap = fixNK(module3PeriodData.samplingPersonMap || {});
-        const pzMap = fixNK(module3PeriodData.panZeMap || {});
-        const mkMap = fixNK(mistakeMapData || {});
-
-        function getSampleAccRate(name) {
-            const cj = Number(cjMap[name]); const mk = Number(mkMap[name]) || 0;
-            if (!cj || cj <= 0) return null;
-            return (cj - mk) / cj * 100;
-        }
-
-        const allPcts = persona.topPersonnel.map(p => Number(p.percentage));
-        const pctMin = Math.min(...allPcts);
-        const pctMax = Math.max(...allPcts);
-        let cards = '';
-        persona.topPersonnel.forEach(person => {
-            let rankClass, rankIcon;
-            if (person.rank === 1) { rankClass = 'warning-rank1-h'; rankIcon = '🔴'; }
-            else if (person.rank === 2) { rankClass = 'warning-rank2-h'; rankIcon = '🟠'; }
-            else { rankClass = 'warning-rank3-h'; rankIcon = '🟡'; }
-            let focusTag = '';
-            if (person.focusLevel) {
-                let levelClass = person.focusLevel.level === 'critical' ? 'focus-critical' : (person.focusLevel.level === 'deep' ? 'focus-deep' : 'focus-improve');
-                focusTag = `<span class="focus-level ${levelClass}">${person.focusLevel.icon} ${person.focusLevel.text}</span>`;
-            }
-
-            // 初审准确率
-            const reviewerAcc = getAccRateForReviewer(person.name, null, pr[0]);
-            const reviewerAccLast = pr.length > 1 ? getAccRateForReviewer(person.name, null, pr[1]) : null;
-            let accRateHtml = '<span style="color:#94a3b8;font-style:italic;">待录入</span>';
-            if (reviewerAcc !== null) {
-                const color = reviewerAcc > 99.5 ? '#27ae60' : '#c0392b';
-                const tag = reviewerAcc > 99.5 ? '✅ 达标' : '⚠️ 未达标';
-                let trend = '';
-                if (reviewerAccLast !== null) {
-                    const diff = reviewerAcc - reviewerAccLast;
-                    if (diff > 0) trend = ` <span style="color:#27ae60;font-size:0.7rem;">↑${diff.toFixed(2)}%</span>`;
-                    else if (diff < 0) trend = ` <span style="color:#c0392b;font-size:0.7rem;">↓${Math.abs(diff).toFixed(2)}%</span>`;
-                    else trend = ` <span style="color:#2980b9;font-size:0.7rem;">→0.00%</span>`;
-                }
-                accRateHtml = `<strong style="color:${color};">${reviewerAcc.toFixed(2)}%</strong> <span style="font-size:0.7rem;">${tag}</span>${trend}`;
-            }
-
-            // 抽检准确率
-            const sampleAcc = getSampleAccRate(person.name);
-            let sampleAccHtml = '<span style="color:#94a3b8;font-style:italic;">待录入</span>';
-            if (sampleAcc !== null) {
-                const color = sampleAcc > 99 ? '#27ae60' : '#c0392b';
-                const tag = sampleAcc > 99 ? '✅ 达标' : '⚠️ 未达标';
-                sampleAccHtml = `<strong style="color:${color};">${sampleAcc.toFixed(2)}%</strong> <span style="font-size:0.7rem;">${tag}</span>`;
-            }
-
-            cards += `<div class="warning-card-h ${rankClass}" data-reviewer-name="${escapeHtml(person.name)}"><div class="warning-name" style="font-weight:700;margin-bottom:12px;">${rankIcon} ${escapeHtml(person.name)} ${focusTag}</div><div class="warning-stats" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;"><span class="warning-stat-h">📊 失误个数：<strong>${person.count}</strong></span><span class="warning-stat-h">📈 占总失误：${renderPercentBar(Number(person.percentage), pctMin, pctMax)}</span><span class="warning-stat-h">🏷️ 高出均值：<strong>${(person.count - parseFloat(persona.avgMistakesPerPerson)).toFixed(2)}</strong>个</span><span class="warning-stat-h">🎯 初审准确率：${accRateHtml}<span style="color:#94a3b8;font-size:0.65rem;">（达标线＞99.5%）</span></span><span class="warning-stat-h">🔍 抽检准确率：${sampleAccHtml}<span style="color:#94a3b8;font-size:0.65rem;">（达标线＞99%）</span></span></div></div>`;
-        });
-        return `<div class="warning-horizontal" id="warningContainer">${cards}</div>`;
-    }
     
     function renderIssueSummary(analysis) {
         const topIssues = [];
@@ -12615,31 +11924,8 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
                         }
 
                         // 辅助函数：格式化百分比（增加isPercentRow参数）
-                        function fmtPercent(cell, ci, headers, isPercentRow) {
-                            const s = String(cell).trim();
-                            if (/^-?\d+\.?\d*%$/.test(s)) {
-                                const num = parseFloat(s.replace('%',''));
-                                return num.toFixed(2) + '%';
-                            }
-                            if (isPercentRow && cell !== '' && cell !== null && cell !== undefined) {
-                                const num = Number(cell);
-                                if (!isNaN(num)) {
-                                    if (Math.abs(num) <= 1) return (num * 100).toFixed(2) + '%';
-                                    return num.toFixed(2) + '%';
-                                }
-                            }
-                            const hdr = String(headers[ci] || '').trim();
-                            const isPctCol = hdr.includes('占比') || hdr.includes('率') || hdr.includes('%');
-                            if (isPctCol && cell !== '' && cell !== null && cell !== undefined) {
-                                const num = Number(cell);
-                                if (!isNaN(num) && Math.abs(num) <= 1) return (num * 100).toFixed(2) + '%';
-                                if (!isNaN(num) && Math.abs(num) > 1 && Math.abs(num) < 200) return num.toFixed(2) + '%';
-                            }
-                            return String(cell).replace(/\n/g, '<br>');
-                        }
 
                         // 获取工作表合并信息（基于全局行号）
-                        const sheetMerges = (sheet['!merges'] || []);
 
                         // 需要过滤的分隔标签行
                         const sectionLabels = ['抽检失误类型占比', '抽检覆盖率占比', '失误类型', '初审', '失误占比', '初审失误'];
@@ -14049,12 +13335,6 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
     }
 
     // ==================== 培训案例新模块 - 数据存储 ====================
-    function getBiweeklyCases() {
-        try { return JSON.parse(localStorage.getItem('biweeklyCases') || '{}'); } catch(e) { return {}; }
-    }
-    function saveBiweeklyCases(data) {
-        try { localStorage.setItem('biweeklyCases', JSON.stringify(data)); } catch(e) { alert('存储空间不足，请清理一些旧数据'); }
-    }
     // ==================== IndexedDB 图片存储（突破 localStorage 5MB 限制） ====================
     (function() {
         var DB_NAME = 'yxt_images', STORE = 'imgs';
@@ -14070,21 +13350,7 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
             });
         }
 
-        function _idbPut(db, key, val) {
-            return new Promise(function(resolve) {
-                if (!db) { resolve(); return; }
-                try { var tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(val, key); tx.oncomplete = resolve; tx.onerror = resolve; }
-                catch(e) { resolve(); }
-            });
-        }
 
-        function _idbDelete(db, key) {
-            return new Promise(function(resolve) {
-                if (!db) { resolve(); return; }
-                try { var tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = resolve; tx.onerror = resolve; }
-                catch(e) { resolve(); }
-            });
-        }
 
         // 启动：先迁移旧 localStorage 图片 → 预加载全部到内存缓存
         _idbOpen().then(function(db) {
@@ -14276,8 +13542,6 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
     }
     // 图片存储诊断工具（在浏览器控制台执行 _diagnoseImages() 查看结果）
     window._diagnoseImages = function() {
-        function sizeOf(str) { return str ? (new Blob([str]).size / 1024).toFixed(1) + 'KB' : '0KB'; }
-        function countKeys(prefix) { var c = 0; for (var i = 0; i < localStorage.length; i++) { if (localStorage.key(i).indexOf(prefix) === 0) c++; } return c; }
         function listKeys(prefix) { var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf(prefix) === 0) ks.push(k); } return ks; }
         function checkCases(type) {
             var getFn = type === 'manual' ? getManualCases : getKnowledgeCases;
@@ -14383,11 +13647,6 @@ ${(() => { try { if (!siteColumn) return ''; const sm = {}; allRows.forEach(row 
             img.onerror = function() { resolve(dataUrl); };
             img.src = dataUrl;
         });
-    }
-    function _bufToBase64(buf) {
-        var bytes = new Uint8Array(buf), s = '';
-        for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
-        return btoa(s);
     }
     // 图片代理响应校验（2026-09-05）：image/* 直接放行；JSON 必须 { 开头（_raw/base64 包装或错误信息）；
     // 其余（旧版代理把二进制当字符串传坏的响应）判为坏线路，熔断后换下一条
@@ -16043,13 +15302,6 @@ showToast('✅ 案例已'+(editIdx!==undefined?'更新':'录入'),'success');
 renderCompletedCasesTab();
 };
 }
-async function clearAllCases(){
-if(!await confirmDelete('全部案例数据'))return;
-saveManualCases([]);
-logAdminAction('案例库','清空全部案例','');
-showToast('✅ 全部案例已清空','success');
-renderCompletedCasesTab();
-}
 async function clearCaseCategory(cat){
 if(!await confirmDelete(cat+' 分类的全部案例'))return;
 var cases=getManualCasesFull();
@@ -16184,65 +15436,6 @@ document.body.appendChild(ov);
 ov.querySelector('#cfClose').onclick=function(){ov.remove();};
 ov.onclick=function(e){if(e.target===ov)ov.remove();};
 }
-function renderBiweeklyLibTab() {
-        const content = document.getElementById('caseLibBiweeklyContent');
-        const allData = getBiweeklyCases();
-        const periodKeys = Object.keys(allData).sort().reverse();
-
-        if (periodKeys.length === 0) {
-            content.innerHTML = '<div class="report-box"><div class="empty-placeholder" style="padding:40px;">暂无双周培训案例，请先在"培训案例收集 - 双周培训案例"中上传</div></div>';
-            return;
-        }
-
-        let periodsHtml = periodKeys.map(pk => {
-            const files = allData[pk] || [];
-            const fileListHtml = files.length === 0 ? '<div style="color:#94a3b8;padding:8px;">该周期暂无文件</div>' : files.map((f, fi) => {
-                const typeIcon = f.fileName.match(/\.(ppt|pptx)$/i) ? '📊' : f.fileName.match(/\.(xls|xlsx)$/i) ? '📈' : f.fileName.match(/\.(doc|docx)$/i) ? '📝' : f.fileName.match(/\.pdf$/i) ? '📕' : '📎';
-                return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #f1f5f9;">
-                    <span>${typeIcon}</span>
-                    <span style="flex:1;font-size:0.85rem;">${escapeHtml(f.fileName)}</span>
-                    <span style="font-size:0.7rem;color:#94a3b8;">${new Date(f.uploadTime).toLocaleDateString('zh-CN')}</span>
-                    <button class="downloadBiweeklyFileBtn" data-period="${pk}" data-idx="${fi}" style="background:#eef2ff;border:none;padding:3px 10px;border-radius:12px;cursor:pointer;font-size:0.7rem;color:#2a5298;">📥</button>
-                </div>`;
-            }).join('');
-
-            return `<div style="background:white;border:1px solid #eef2f6;border-radius:16px;margin-bottom:12px;overflow:hidden;">
-                <div class="biweekly-period-header" data-period="${pk}" style="background:#f8fafc;padding:12px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:600;color:#1f3a6b;">
-                    <span>📅 ${formatWeekLabel(pk)} 周期</span>
-                    <span style="font-size:0.8rem;color:#94a3b8;">${files.length} 个文件 ▾</span>
-                </div>
-                <div class="biweekly-period-body" data-period="${pk}" style="padding:8px 0;">${fileListHtml}</div>
-            </div>`;
-        }).join('');
-
-        content.innerHTML = `<div class="report-box"><div style="margin-bottom:12px;font-weight:600;color:#1f3a6b;">共 ${periodKeys.length} 个周期</div>${periodsHtml}</div>`;
-
-        // 折叠/展开
-        content.querySelectorAll('.biweekly-period-header').forEach(header => {
-            header.addEventListener('click', () => {
-                const body = content.querySelector(`.biweekly-period-body[data-period="${header.dataset.period}"]`);
-                if (body) {
-                    body.style.display = body.style.display === 'none' ? 'block' : 'none';
-                    header.querySelector('span:last-child').textContent = body.style.display === 'none' ? '展开 ▸' : `${(getBiweeklyCases()[header.dataset.period]||[]).length} 个文件 ▾`;
-                }
-            });
-        });
-
-        // 下载
-        content.querySelectorAll('.downloadBiweeklyFileBtn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const d = getBiweeklyCases();
-                const files = d[btn.dataset.period] || [];
-                const f = files[parseInt(btn.dataset.idx)];
-                if (f && f.fileData) {
-                    const a = document.createElement('a');
-                    a.href = f.fileData;
-                    a.download = f.fileName;
-                    a.click();
-                }
-            });
-        });
-    }
 
     // ==================== 模块3：生成培训资料 ====================
     function renderGenerateMaterials(targetId) {
@@ -18990,40 +18183,6 @@ document.getElementById('mainContent').innerHTML =
         var mc = document.getElementById('mainContent'); if (mc) mc.scrollTop = 0;
     }
 
-    function renderPermissionMatrix() {
-        var rows = '';
-        YXG_MODULES.forEach(function(m) {
-            m.pages.forEach(function(p, idx) {
-                var note = '';
-                if (p.name === '学习地图') note = '游客可点「从飞书同步数据」刷新';
-                else if (p.name === '数据分析') note = '游客可用「从飞书获取数据」；上传文件仅管理员';
-                else if (p.name === '案例库') note = '游客只看案例页签；管理操作仅管理员';
-                else if (p.name === '知识库') note = '质检标准库为表驱动，页面只读';
-                else if (p.name === '题库') note = '常规题库周日 8:00 同步；管理员可立即更新';
-                else if (p.name === '考试系统') note = '游客侧边栏不可进入';
-                else if (p.name === '管理后台') note = '游客点击会被拦截';
-                rows += '<tr>' +
-                    (idx === 0 ? '<td class="mod" rowspan="' + m.pages.length + '">' + m.icon + ' ' + m.name + '</td>' : '') +
-                    '<td>' + p.name + '</td>' +
-                    '<td>' + yxgTag('游客', p.guest) + '</td>' +
-                    '<td>' + yxgTag('管理员', p.admin) + '</td>' +
-                    '<td style="color:#5e6f8d;">' + (note || '—') + '</td>' +
-                '</tr>';
-            });
-        });
-        document.getElementById('mainContent').innerHTML =
-            '<div class="yxg-wrap">' +
-                '<div class="yxg-hero"><div class="yxg-kicker">优学堂 · 使用指南</div>' +
-                    '<h1>权限对照</h1>' +
-                    '<p>同一页面，游客和管理员能做的事情不同。管理员通过侧边栏底部的「游客模式」按钮登录后，才会出现编辑、推送、同步等管理操作。</p>' +
-                    '<div class="yxg-stats"><span>游客：以只读为主</span><span>管理员：可编辑 / 推送</span><span>考试系统、管理后台游客不可用</span></div>' +
-                '</div>' +
-                '<div class="yxg-legend"><span><i class="yxg-dot g"></i>游客可用</span><span><i class="yxg-dot a"></i>管理员可用</span><span><i class="yxg-dot h"></i>不可见</span></div>' +
-                '<div class="yxg-table-wrap"><table class="yxg-table"><thead><tr><th>模块</th><th>功能页</th><th>游客</th><th>管理员</th><th>说明</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-                '<div class="yxg-note"><b>注意：</b>管理员登录只影响当前浏览器；游客看到的列表、统计和图表仍可正常浏览，但看不到管理按钮。涉及云端数据的写操作，考试系统和管理后台仅管理员可用。</div>' +
-            '</div>';
-        var mc = document.getElementById('mainContent'); if (mc) mc.scrollTop = 0;
-    }
 
     function renderSubContent(nav) {
         // 2026-09-13 联动修复：离开考试模块时停表。否则取消/切走后倒计时继续跑，到点调 submitExam()，
@@ -19059,16 +18218,6 @@ document.getElementById('mainContent').innerHTML =
 
     // ==================== 截图功能通用函数 ====================
     // Canvas圆角矩形辅助函数
-    function roundRect(ctx, x, y, w, h, r) {
-        r = Math.min(r, w / 2, h / 2);
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-    }
     function takeModalScreenshot(fileName, element) {
         try {
             // 兼容弹窗(.modal-body)和普通区块元素
@@ -19214,10 +18363,6 @@ document.getElementById('mainContent').innerHTML =
         return null;
     }
     // 品类 key → 中文名
-    function qbKeyName(key) {
-        for (var k in QB_DEFAULT_CATEGORIES) { if (QB_DEFAULT_CATEGORIES[k].key === key) return k; }
-        return key || '';
-    }
     // 选项文字提取（兼容字符串数组与对象数组 {key,text,images}）
     function optText(o) {
         if (o === undefined || o === null) return '';
@@ -20452,707 +19597,15 @@ document.getElementById('mainContent').innerHTML =
         return;
     }
 
-    async function handleErrorFileUpload(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        document.getElementById('errorUploadStatus').innerHTML = '<span style="color:#2a5298;">📤 正在解析 ' + escapeHtml(file.name) + '...</span>';
-        try {
-            await loadSheetJS();
-            const data = await file.arrayBuffer();
-            const wb = XLSX.read(data, { type: 'array' });
-            errorWorkbook = wb;
-            errorSheetNames = wb.SheetNames;
-            if (errorSheetNames.length === 0) { document.getElementById('errorUploadStatus').innerHTML = '<div class="error-message">❌ 文件中没有工作表</div>'; return; }
 
-            let opts = '';
-            errorSheetNames.forEach((n, i) => { opts += '<option value="' + i + '">' + escapeHtml(n) + '</option>'; });
-            document.getElementById('errorSheetPanel').style.display = 'flex';
-            document.getElementById('errorSheetPanel').innerHTML = `
-                <label style="font-weight:600; color:#1f3a6b; white-space:nowrap;">📄 选择工作表：</label>
-                <select id="errorSheetSelect" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.85rem; background:white; min-width:120px; flex:1;">${opts}</select>
-                <button id="confirmErrorSheetBtn" style="background:#27ae60; color:white; border:none; padding:8px 16px; border-radius:20px; cursor:pointer; font-size:0.85rem;">✅ 确认</button>
-            `;
-            document.getElementById('errorUploadStatus').innerHTML = '<span style="color:#2e7d32;">✅ 文件解析成功！共 ' + errorSheetNames.length + ' 个工作表</span>';
 
-            document.getElementById('confirmErrorSheetBtn').onclick = () => {
-                const idx = parseInt(document.getElementById('errorSheetSelect').value);
-                parseErrorSheet(errorSheetNames[idx]);
-            };
-        } catch (err) {
-            document.getElementById('errorUploadStatus').innerHTML = '<div class="error-message">❌ 解析失败：' + escapeHtml(err.message) + '</div>';
-        }
-    }
 
-    function parseErrorSheet(sheetName) {
-        const rows = XLSX.utils.sheet_to_json(errorWorkbook.Sheets[sheetName], { header: 1 });
-        if (rows.length < 2) { alert('数据不足'); return; }
 
-        const headers = rows[0].map(h => String(h || '').trim());
-        const findCol = (keywords) => {
-            for (const kw of keywords) {
-                const idx = headers.findIndex(h => h.includes(kw));
-                if (idx >= 0) return idx;
-            }
-            return -1;
-        };
 
-        errorDateCol = findCol(['日期', 'date', '时间']);
-        errorReviewerCol = findCol(['初审', '审核人', 'reviewer', '人员']);
-        errorSourceCol = findCol(['来源', 'source']);
-        errorDetailCol = findCol(['明细', 'detail', '失误明细']);
-        errorCategoryCol = findCol(['失误类别', '类别', 'category']);
-        errorQcCodeCol = findCol(['质检码', 'QC', 'qc']);
-        errorSiteCol = findCol(['站点', 'site']);
 
-        const missing = [];
-        if (errorDateCol < 0) missing.push('日期');
-        if (errorReviewerCol < 0) missing.push('初审');
-        if (errorSourceCol < 0) missing.push('来源');
-        if (errorDetailCol < 0) missing.push('明细');
-        if (errorCategoryCol < 0) missing.push('失误类别');
 
-        errorAllRows = [];
-        for (let i = 1; i < rows.length; i++) {
-            const row = rows[i];
-            if (!row || row.every(c => !c || String(c).trim() === '')) continue;
-            errorAllRows.push(row);
-        }
 
-        document.getElementById('errorUploadStatus').innerHTML = '<span style="color:#2e7d32;">✅ 数据加载成功！共 ' + errorAllRows.length + ' 条记录' +
-            (missing.length > 0 ? '<br><span style="color:#f39c12;">⚠️ 未检测到列：' + missing.join('、') + '，相关功能可能受限</span>' : '') +
-            '<br><span style="font-size:0.75rem;">检测到的列：' + headers.join('、') + '</span></div>';
 
-        document.getElementById('errorPeriodPanel').style.display = 'block';
-        document.getElementById('errorResultBox').style.display = 'block';
-        showErrorPeriodSelector();
-    }
-
-    function getAvailableWeeksEA(rows, dateCol) {
-        const weeks = {};
-        rows.forEach(row => {
-            if (dateCol < 0) return;
-            const d = parseDate(row[dateCol]);
-            if (!d) return;
-            const day = d.getDay();
-            const diff = day === 0 ? -6 : 1 - day;
-            const monday = new Date(d);
-            monday.setDate(d.getDate() + diff);
-            const key = 'w_' + monday.getFullYear() + String(monday.getMonth() + 1).padStart(2, '0') + String(monday.getDate()).padStart(2, '0');
-            if (!weeks[key]) weeks[key] = {
-                key,
-                label: monday.getFullYear() + '年' + getWeekLabel(monday),
-                startDate: monday
-            };
-        });
-        return Object.values(weeks).sort((a, b) => b.startDate - a.startDate);
-    }
-
-    function getAvailableMonthsEA(rows, dateCol) {
-        const months = {};
-        rows.forEach(row => {
-            if (dateCol < 0) return;
-            const d = parseDate(row[dateCol]);
-            if (!d) return;
-            const key = 'm_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0');
-            if (!months[key]) months[key] = {
-                key,
-                label: d.getFullYear() + '年' + (d.getMonth() + 1) + '月',
-                startDate: new Date(d.getFullYear(), d.getMonth(), 1)
-            };
-        });
-        return Object.values(months).sort((a, b) => b.startDate - a.startDate);
-    }
-
-    function getAvailableYearsEA(rows, dateCol) {
-        const years = {};
-        rows.forEach(row => {
-            if (dateCol < 0) return;
-            const d = parseDate(row[dateCol]);
-            if (!d) return;
-            const key = 'y_' + d.getFullYear();
-            if (!years[key]) years[key] = { key, label: d.getFullYear() + '年', startDate: new Date(d.getFullYear(), 0, 1) };
-        });
-        return Object.values(years).sort((a, b) => b.startDate - a.startDate);
-    }
-
-    function showErrorPeriodSelector() {
-        const panel = document.getElementById('errorPeriodSelector');
-        if (!errorAllRows) return;
-        let items = [];
-        if (errorCurrentPeriod === 'week') items = getAvailableWeeksEA(errorAllRows, errorDateCol);
-        else if (errorCurrentPeriod === 'month') items = getAvailableMonthsEA(errorAllRows, errorDateCol);
-        else items = getAvailableYearsEA(errorAllRows, errorDateCol);
-
-        panel.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">' +
-            items.map((w, i) => '<button class="analysis-type-btn ' + (i === 0 ? 'active' : '') + '" data-errweek="' + w.key + '">' + w.label + '</button>').join('') +
-            '</div>';
-
-        setTimeout(() => {
-            document.querySelectorAll('[data-errweek]').forEach(btn => {
-                btn.onclick = function() {
-                    document.querySelectorAll('[data-errweek]').forEach(b => b.classList.remove('active'));
-                    this.classList.add('active');
-                    analyzeErrorData(this.dataset.errweek);
-                };
-            });
-            if (items.length > 0) analyzeErrorData(items[0].key);
-        }, 50);
-    }
-
-    function getErrorRowsInPeriodEA(periodKey) {
-        if (!errorAllRows) return [];
-        return errorAllRows.filter(row => {
-            if (errorDateCol < 0) return true;
-            const d = parseDate(row[errorDateCol]);
-            if (!d) return false;
-            if (periodKey.startsWith('w_')) {
-                const parts = periodKey.split('_');
-                const y = parseInt(parts[1].substring(0, 4));
-                const m = parseInt(parts[1].substring(4, 6));
-                const day = parseInt(parts[1].substring(6, 8));
-                const weekStart = new Date(y, m - 1, day);
-                const weekEnd = new Date(weekStart);
-                weekEnd.setDate(weekStart.getDate() + 6);
-                return d >= weekStart && d <= weekEnd;
-            } else if (periodKey.startsWith('m_')) {
-                const parts = periodKey.split('_');
-                const y = parseInt(parts[1].substring(0, 4));
-                const m = parseInt(parts[1].substring(4, 6));
-                return d.getFullYear() === y && d.getMonth() + 1 === m;
-            } else if (periodKey.startsWith('y_')) {
-                const y = parseInt(periodKey.split('_')[1]);
-                return d.getFullYear() === y;
-            }
-            return false;
-        });
-    }
-
-    function analyzeErrorData(periodKey) {
-        const rows = getErrorRowsInPeriodEA(periodKey);
-        window._errorAnalysisRows = rows;
-        window._errorPeriodKey = periodKey;
-        renderAllErrorModules(rows);
-    }
-
-    function renderAllErrorModules(rows) {
-        if (!rows || rows.length === 0) {
-            document.getElementById('errorResultContent').innerHTML = '<div class="empty-placeholder">该周期暂无数据</div>';
-            return;
-        }
-        document.getElementById('errorResultTitle').innerHTML = '📊 分析结果（共 ' + rows.length + ' 条记录）';
-
-        const getVal = (row, col) => col >= 0 ? String(row[col] || '').trim() : '';
-        const total = rows.length;
-
-        // 构建初审→站点映射（取每个初审出现最多的站点）
-        const siteMapTemp = {};
-        rows.forEach(row => {
-            const r = getVal(row, errorReviewerCol);
-            const s = getVal(row, errorSiteCol);
-            if (r && s) { if (!siteMapTemp[r]) siteMapTemp[r] = {}; siteMapTemp[r][s] = (siteMapTemp[r][s] || 0) + 1; }
-        });
-        const reviewerSiteMap = {};
-        Object.entries(siteMapTemp).forEach(([name, sites]) => {
-            reviewerSiteMap[name] = Object.entries(sites).sort((a,b) => b[1]-a[1])[0][0];
-        });
-        window._reviewerSiteMap = reviewerSiteMap;
-        const fmtRv = (name) => reviewerSiteMap[name] ? name + '（' + reviewerSiteMap[name] + '）' : name;
-
-        // 红橙黄绿四色渐变：按模块/列内最大值归一化，越大越红
-        const makeGradient = (val, maxVal) => {
-            const v = maxVal > 0 ? Math.min(1, Math.max(0, parseFloat(val) / maxVal)) : 0;
-            let r, g, b;
-            if (v >= 0.66) { // 红→橙 (1.0→0.66)
-                const s = (v - 0.66) / 0.34;
-                r = 220 + Math.round(35 * s);
-                g = Math.round(160 * (1 - s) + 40);
-                b = Math.round(60 * (1 - s));
-            } else if (v >= 0.33) { // 橙→黄 (0.66→0.33)
-                const s = (v - 0.33) / 0.33;
-                r = 220 + Math.round(35 * s);
-                g = Math.round(120 + 60 * s);
-                b = Math.round(40 * (1 - s));
-            } else { // 黄→绿 (0.33→0)
-                const s = v / 0.33;
-                r = Math.round(180 * s + 50);
-                g = Math.round(100 + 80 * s);
-                b = Math.round(50 * (1 - s));
-            }
-            return 'rgb(' + Math.min(255, r) + ',' + Math.min(255, g) + ',' + Math.min(255, b) + ')';
-        };
-
-        // QA表来源的行：类别统一映射为QA失误
-        rows.forEach(function(row) {
-            var src = getVal(row, errorSourceCol);
-            if (src && ['QA', 'qa失误', 'QA失误'].some(function(kw) { return src.includes(kw); })) {
-                if (errorCategoryCol >= 0) row[errorCategoryCol] = 'QA失误';
-            }
-        });
-
-        // ====== A. 失误来源分布（卡片模式） ======
-        // 6个卡片定义：{ key, label, icon, color, sourceField, keywords }
-        const CARD_DEFS = [
-            { key: 'initial', label: '初审失误', icon: '📋', color: '#2a5298', sourceField: 'source', keywords: ['初审失误'] },
-            { key: 'sampling', label: '抽检失误', icon: '🔍', color: '#4a7ab5', sourceField: 'source', keywords: ['抽检', '抽检失误'] },
-            { key: 'qa', label: 'QA失误', icon: '🔰', color: '#27ae60', sourceField: 'source', keywords: ['QA', 'qa失误', 'QA失误'] },
-            { key: 'obvious', label: '明显失误', icon: '⚠️', color: '#e67e22', sourceField: 'category', keywords: ['扣错项', '判错项', '明显失误'] },
-            { key: 'lowComplaint', label: '低级/投诉失误', icon: '🔻', color: '#c0392b', sourceField: 'category', keywords: ['低级失误', '低级/投诉失误', '投诉失误', '低级', '投诉', '投诉订单'] }
-        ];
-
-        // 为每个卡片匹配数据（含质检码）
-        const cardData = CARD_DEFS.map(def => {
-            const matched = [];
-            const detailMap = {};
-            rows.forEach(row => {
-                const col = def.sourceField === 'source' ? errorSourceCol : errorCategoryCol;
-                const val = getVal(row, col);
-                if (def.keywords.some(kw => val.includes(kw))) {
-                    matched.push(row);
-                    const detail = normalizeDetail(getVal(row, errorDetailCol) || '无明细');
-                    const reviewer = getVal(row, errorReviewerCol) || '未知';
-                    const qcCode = getVal(row, errorQcCodeCol);
-                    if (!detailMap[detail]) detailMap[detail] = { count: 0, reviewers: {} };
-                    detailMap[detail].count++;
-                    if (!detailMap[detail].reviewers[reviewer]) detailMap[detail].reviewers[reviewer] = { count: 0, qcCodes: [] };
-                    detailMap[detail].reviewers[reviewer].count++;
-                    if (qcCode && !detailMap[detail].reviewers[reviewer].qcCodes.includes(qcCode)) {
-                        detailMap[detail].reviewers[reviewer].qcCodes.push(qcCode);
-                    }
-                }
-            });
-            // 相似明细聚类合并（意思相近的合并为一条）
-            const rawEntries = Object.entries(detailMap).sort((a, b) => b[1].count - a[1].count);
-            const SIM = 0.45;
-            const merged = [];
-            const assigned = new Set();
-            rawEntries.forEach(([text, info], i) => {
-                if (assigned.has(i)) return;
-                const cluster = { text, count: info.count, reviewers: {} };
-                Object.entries(info.reviewers).forEach(([name, rd]) => {
-                    cluster.reviewers[name] = { count: rd.count, qcCodes: [...rd.qcCodes] };
-                });
-                assigned.add(i);
-                for (let j = i + 1; j < rawEntries.length; j++) {
-                    if (assigned.has(j)) continue;
-                    const [otherText, otherInfo] = rawEntries[j];
-                    if (chineseTextSimilar(text, otherText) >= SIM) {
-                        assigned.add(j);
-                        cluster.count += otherInfo.count;
-                        if (otherInfo.count > (rawEntries.find(([t]) => t === cluster.text)?.[1]?.count || 0)) {
-                            // keep more frequent text as canonical
-                        }
-                        Object.entries(otherInfo.reviewers).forEach(([name, rd]) => {
-                            if (!cluster.reviewers[name]) cluster.reviewers[name] = { count: 0, qcCodes: [] };
-                            cluster.reviewers[name].count += rd.count;
-                            rd.qcCodes.forEach(qc => {
-                                if (!cluster.reviewers[name].qcCodes.includes(qc)) cluster.reviewers[name].qcCodes.push(qc);
-                            });
-                        });
-                    }
-                }
-                merged.push(cluster);
-            });
-            merged.sort((a, b) => b.count - a.count);
-
-            const details = merged.map(cl => ({
-                text: cl.text,
-                count: cl.count,
-                reviewers: Object.entries(cl.reviewers).sort((a,b) => b[1].count - a[1].count).map(([name, rd]) => ({
-                    name, count: rd.count, qcCodes: rd.qcCodes
-                }))
-            }));
-            return { ...def, count: matched.length, details, rows: matched };
-        }).filter(d => d.count > 0); // 只显示有数据的卡片
-
-        // 百分比基数：初审失误 + QA失误 + 抽检失误 的条数总和 = 100%
-        const baseTotal = cardData.filter(d => ['initial', 'qa', 'sampling'].includes(d.key)).reduce((s, d) => s + d.count, 0) || 1;
-
-        // A模块卡片间最大占比和最大条数（用于归一化）
-        const cardMaxPct = cardData.length > 0 ? Math.max(...cardData.map(d => d.count / baseTotal * 100)) : 1;
-        const cardMaxCount = cardData.length > 0 ? Math.max(...cardData.map(d => d.count)) : 1;
-
-        const renderCard = (d) => {
-            const pct = (d.count / baseTotal * 100).toFixed(1);
-            const barW = Math.min(100, Math.max(5, parseFloat(pct)));
-            const clr = makeGradient(pct, cardMaxPct);
-            const topDetails = d.details.slice(0, 5);
-            return '<div class="ea-source-card" style="cursor:pointer;background:#f8fafc;border-radius:14px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,0.06);transition:0.2s;border:1px solid #eef2f6;height:100%;overflow:hidden;" ' +
-                'onclick="openEASourceDetail(\'' + escapeJsInAttr(d.key) + '\')" ' +
-                'onmouseover="this.style.boxShadow=\'0 6px 20px rgba(0,0,0,0.12)\'" onmouseout="this.style.boxShadow=\'0 2px 8px rgba(0,0,0,0.06)\'">' +
-                '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:4px;">' +
-                '<div style="display:flex;align-items:center;gap:4px;min-width:0;flex-shrink:1;">' +
-                '<span style="font-size:1.2rem;flex-shrink:0;">' + d.icon + '</span>' +
-                '<span style="font-weight:700;font-size:0.85rem;color:#1e2a3a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + d.label + '</span>' +
-                '<span style="background:' + clr + ';color:white;padding:2px 8px;border-radius:20px;font-size:0.7rem;font-weight:600;flex-shrink:0;">' + d.count + '条</span>' +
-                '</div>' +
-                '<div style="text-align:right;flex-shrink:0;">' +
-                '<div style="font-weight:700;font-size:1.1rem;color:' + clr + ';">' + pct + '%</div>' +
-                '<div style="width:70px;height:5px;background:#eef2f6;border-radius:3px;margin-top:2px;"><div style="width:' + barW + '%;height:100%;background:' + clr + ';border-radius:3px;"></div></div>' +
-                '</div></div>' +
-                (topDetails.length > 0 ? '<div style="font-size:0.7rem;color:#64748b;border-top:1px solid #f1f5f9;padding-top:8px;">' +
-                    topDetails.map((dt, i) => '<div style="display:flex;justify-content:space-between;margin-bottom:2px;cursor:pointer;padding:1px 4px;border-radius:4px;" ' +
-                        'onclick="event.stopPropagation();openEADetailView(\'' + escapeJsInAttr(d.key) + '\',' + i + ')" ' +
-                        'onmouseover="this.style.background=\'#eef2f6\'" onmouseout="this.style.background=\'transparent\'" title="点击查看详情">' +
-                        '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;">' + (i+1) + '. ' + escapeHtml(dt.text) + '</span>' +
-                        '<span style="flex-shrink:0;margin-left:4px;color:#2a5298;font-size:0.55rem;">🔍</span>' +
-                        (dt.count > 1 ? '<span style="flex-shrink:0;margin-left:2px;color:#c0392b;font-weight:600;">&times;' + dt.count + '</span>' : '') + '</div>').join('') +
-                '</div>' : '<div style="font-size:0.7rem;color:#cbd5e1;text-align:center;padding-top:8px;">暂无明细</div>') +
-                '</div>';
-        };
-
-        // 存储卡片数据供弹窗使用
-        window._eaCardData = cardData;
-        window._eaBaseTotal = baseTotal;
-
-        // 卡片排列：第一排默认4个，大于4个才显示第二排
-        const row1Cards = cardData.slice(0, 5);
-        const row2Cards = cardData.slice(5);
-        console.log('=== 卡片布局 第一排:' + row1Cards.length + '张(' + row1Cards.map(d=>d.label).join(',') + ') 第二排:' + row2Cards.length + '张(' + row2Cards.map(d=>d.label).join(',') + ') ===');
-
-        const r1Cols = row1Cards.length;
-        const r1Pct = r1Cols > 0 ? (100 / r1Cols).toFixed(2) : '100';
-        const r2Cols = row2Cards.length;
-        const r2Pct = r2Cols > 0 ? (100 / r2Cols).toFixed(2) : '50';
-
-        let cardsHtml = '';
-        if (row1Cards.length > 0) {
-            cardsHtml += '<div style="display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap;">' +
-                row1Cards.map(d => '<div style="flex:0 1 calc(' + r1Pct + '% - 10px);min-width:200px;">' + renderCard(d) + '</div>').join('') +
-                '</div>';
-        }
-        if (row2Cards.length > 0) {
-            cardsHtml += '<div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;">' +
-                row2Cards.map(d => '<div style="flex:0 1 calc(' + r2Pct + '% - 10px);min-width:200px;max-width:360px;">' + renderCard(d) + '</div>').join('') +
-                '</div>';
-        }
-
-        let html = '<div class="analysis-section"><div class="analysis-section-title">📊 A. 失误来源分布（基数共 ' + baseTotal + ' 条）</div>' +
-            '<div style="font-size:0.75rem;color:#94a3b8;margin-bottom:12px;">💡 百分比基数 = 初审失误 + QA失误 + 抽检失误；明显失误/低级与投诉失误为此基数内的占比</div>' +
-            cardsHtml + '</div>';
-
-        // ====== B. 初审失误对比（含趋势列） ======
-        // 获取多期对比数据
-        let trendPeriods = [];
-        const periodType2 = errorCurrentPeriod;
-        if (periodType2 === 'week') {
-            const weeks = getAvailableWeeksEA(errorAllRows, errorDateCol);
-            trendPeriods = weeks.slice(0, 5);
-        } else if (periodType2 === 'month') {
-            const months = getAvailableMonthsEA(errorAllRows, errorDateCol);
-            trendPeriods = months.slice(0, 3);
-        } else {
-            const years = getAvailableYearsEA(errorAllRows, errorDateCol);
-            trendPeriods = years.slice(0, 2);
-        }
-
-        // 构建每位初审的多期趋势数据
-        const reviewerTrend = {};
-        trendPeriods.forEach(p => {
-            const pRows = getErrorRowsInPeriodEA(p.key);
-            pRows.forEach(row => {
-                const r = getVal(row, errorReviewerCol); if (!r) return;
-                if (!reviewerTrend[r]) reviewerTrend[r] = [];
-                const last = reviewerTrend[r].length > 0 ? reviewerTrend[r][reviewerTrend[r].length - 1] : null;
-                if (last && last.period === p.key) { last.count++; } else { reviewerTrend[r].push({ period: p.key, count: 1, label: p.label }); }
-            });
-        });
-
-        const reviewerStats = {};
-        rows.forEach(row => { const r = getVal(row, errorReviewerCol); if (r) reviewerStats[r] = (reviewerStats[r] || 0) + 1; });
-        // 全部历史数据中所有初审 + 固定名单兜底（失误为 0）
-        errorAllRows.forEach(function(r2) { var rn = getVal(r2, errorReviewerCol); if (rn && !(rn in reviewerStats)) reviewerStats[rn] = 0; });
-        // 过滤已离职且无失误的人员
-        const departedRev2 = getDepartedReviewers();
-        Object.keys(reviewerStats).forEach(function(name) {
-            if (departedRev2[name] && reviewerStats[name] === 0) delete reviewerStats[name];
-        });
-        const rvSorted = Object.entries(reviewerStats).sort((a, b) => b[1] - a[1]);
-        const rvAvg = total / Math.max(1, rvSorted.length);
-        const rvMaxPct = rvSorted.length > 0 ? Math.max(...rvSorted.map(([n, c]) => c / total * 100)) : 1;
-        const rvMaxCount = rvSorted.length > 0 ? Math.max(...rvSorted.map(([n, c]) => c)) : 1;
-
-        window._trendStore = {};
-        html += '<div class="analysis-section"><div class="analysis-section-title">📈 B. 初审失误对比（共 ' + rvSorted.length + ' 人，人均 ' + rvAvg.toFixed(1) + ' 个）</div>' +
-            '<table class="data-table" style="table-layout:fixed;"><thead><tr><th>初审</th><th>失误数</th><th>趋势</th><th>占比</th><th>偏差</th></tr></thead><tbody>' +
-            rvSorted.map(([n, c], rowIdx) => {
-                const pct = (c / total * 100).toFixed(1);
-                const diff = (c - rvAvg).toFixed(1);
-                const clr = makeGradient(pct, rvMaxPct);
-                const cntClr = makeGradient(c, rvMaxCount);
-                const safeName = escapeJsInAttr(n);
-
-                // 构建趋势迷你图
-                const trend = reviewerTrend[n] || [];
-                const trendCounts = trendPeriods.map(p => {
-                    const found = trend.find(t => t.period === p.key);
-                    return found ? found.count : 0;
-                });
-                const trendMax = Math.max(...trendCounts, 1);
-
-                // 迷你曲线图（SVG sparkline）
-                const svgW = 100, svgH = 30, pad = 3;
-                const pts = trendCounts.map((tc, ti) => {
-                    const x = pad + (ti / Math.max(1, trendCounts.length - 1)) * (svgW - pad * 2);
-                    const y = svgH - pad - (tc / trendMax) * (svgH - pad * 2);
-                    return x.toFixed(1) + ',' + y.toFixed(1);
-                }).join(' ');
-                const sparkSvg = '<svg width="' + svgW + '" height="' + svgH + '" style="vertical-align:middle;pointer-events:none;">' +
-                    '<polyline points="' + pts + '" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
-                    trendCounts.map((tc, ti) => {
-                        const x = pad + (ti / Math.max(1, trendCounts.length - 1)) * (svgW - pad * 2);
-                        const y = svgH - pad - (tc / trendMax) * (svgH - pad * 2);
-                        const clr = ti === 0 ? '#c0392b' : '#94a3b8';
-                        return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="' + clr + '"/>';
-                    }).join('') + '</svg>';
-
-                // 本期对比上一期：trendCounts[0]=本期, trendCounts[1]=上期
-                const prevCount = trendCounts.length >= 2 ? trendCounts[1] : c;
-                const diffCount = c - prevCount;
-                let arrowHtml = '';
-                if (diffCount > 0) {
-                    arrowHtml = '<span style="color:#c0392b;font-weight:700;">↑' + diffCount + '</span>';
-                } else if (diffCount < 0) {
-                    arrowHtml = '<span style="color:#27ae60;font-weight:700;">↓' + Math.abs(diffCount) + '</span>';
-                } else {
-                    arrowHtml = '<span style="color:#2980b9;font-weight:700;">→0</span>';
-                }
-
-                window._trendStore[rowIdx] = { name: n, data: trendCounts.map((tc, ti) => ({ label: trendPeriods[ti]?.label || '', key: trendPeriods[ti]?.key || '', count: tc })) };
-                return '<tr>' +
-                    '<td style="cursor:pointer;text-decoration:underline;color:#2a5298;text-align:center;" onclick="openReviewerSourcePopup(\'' + safeName + '\')">' + escapeHtml(fmtRv(n)) + '</td>' +
-                    '<td style="text-align:center;font-weight:700;color:' + cntClr + ';">' + c + '</td>' +
-                    '<td style="text-align:center;padding:4px;">' +
-                    '<button class="trend-popup-btn" data-trend-idx="' + rowIdx + '" style="display:inline-flex;align-items:center;gap:4px;border:1px solid #eef2f6;background:#fafbfc;cursor:pointer;padding:4px 8px;border-radius:8px;">' +
-                    sparkSvg + '<span style="font-size:0.75rem;white-space:nowrap;">' + arrowHtml + '</span></button></td>' +
-                    '<td style="text-align:center;"><span style="font-weight:700;color:' + clr + ';">' + pct + '%</span>' +
-                    '<div style="height:5px;background:#eef2f6;border-radius:3px;max-width:80px;margin:2px auto 0;"><div style="width:' + Math.max(3, parseFloat(pct)) + '%;height:100%;background:' + clr + ';border-radius:3px;"></div></div></td>' +
-                    '<td style="text-align:center;">' + (diff > 0 ? '+' + diff : diff) + '</td></tr>';
-            }).join('') +
-            '</tbody></table></div>';
-
-        // ====== C. 失误类别详细分析 ======
-        const catStats = {};
-        rows.forEach(row => {
-            const cat = getVal(row, errorCategoryCol) || '未分类';
-            const detail = normalizeDetail(getVal(row, errorDetailCol) || '');
-            const reviewer = getVal(row, errorReviewerCol);
-            if (!catStats[cat]) catStats[cat] = { count: 0, details: {}, reviewers: {} };
-            catStats[cat].count++;
-            if (detail) catStats[cat].details[detail] = (catStats[cat].details[detail] || 0) + 1;
-            if (reviewer) catStats[cat].reviewers[reviewer] = (catStats[cat].reviewers[reviewer] || 0) + 1;
-        });
-        // 对每个类别内的明细做相似聚类
-        Object.values(catStats).forEach(st => {
-            const rawE = Object.entries(st.details).sort((a, b) => b[1] - a[1]);
-            if (rawE.length <= 1) return;
-            const merged = {};
-            const asgn = new Set();
-            rawE.forEach(([text, cnt], i) => {
-                if (asgn.has(i)) return;
-                let canonical = text;
-                let total = cnt;
-                asgn.add(i);
-                for (let j = i + 1; j < rawE.length; j++) {
-                    if (asgn.has(j)) continue;
-                    const [ot, oc] = rawE[j];
-                    if (chineseTextSimilar(text, ot) >= 0.45) {
-                        asgn.add(j);
-                        total += oc;
-                        if (oc > cnt) canonical = ot;
-                    }
-                }
-                merged[canonical] = (merged[canonical] || 0) + total;
-            });
-            st.details = merged;
-        });
-        const catSorted = Object.entries(catStats).sort((a, b) => b[1].count - a[1].count);
-        const catMaxPct = catSorted.length > 0 ? Math.max(...catSorted.map(([n, st]) => st.count / total * 100)) : 1;
-        const catMaxCount = catSorted.length > 0 ? Math.max(...catSorted.map(([n, st]) => st.count)) : 1;
-
-        html += '<div class="analysis-section"><div class="analysis-section-title">📋 C. 失误类别详细分析（' + catSorted.length + ' 个类别）</div>' +
-            '<table class="data-table"><thead><tr><th>失误类别</th><th>数量</th><th>占比</th><th>最高频明细</th><th>主要初审</th></tr></thead><tbody>' +
-            catSorted.map(([cat, st]) => {
-                const spct = (st.count/total*100).toFixed(1);
-                const clr = makeGradient(spct, catMaxPct);
-                const cntClr2 = makeGradient(st.count, catMaxCount);
-                const topD = Object.entries(st.details).sort((a, b) => b[1] - a[1])[0];
-                const topR = Object.entries(st.reviewers).sort((a, b) => b[1] - a[1])[0];
-                const safeCat = escapeJsInAttr(cat);
-                const safeDetail = topD ? escapeJsInAttr(topD[0]) : '';
-                return '<tr>' +
-                    '<td style="font-weight:600;cursor:pointer;text-decoration:underline;color:#2a5298;" onclick="openCatDetailPopup(\'' + safeCat + '\')">' + escapeHtml(cat) + '</td>' +
-                    '<td style="font-weight:700;color:' + cntClr2 + ';">' + st.count + '</td>' +
-                    '<td><span style="font-weight:700;color:' + clr + ';">' + spct + '%</span>' +
-                    '<div style="height:5px;background:#eef2f6;border-radius:3px;min-width:60px;margin-top:2px;"><div style="width:' + Math.max(3, parseFloat(spct)) + '%;height:100%;background:' + clr + ';border-radius:3px;"></div></div></td>' +
-                    '<td style="max-width:200px;font-size:0.75rem;cursor:pointer;text-decoration:underline;color:#2a5298;" onclick="openDetailItemPopup(\'' + safeDetail + '\', \'' + safeCat + '\')">' + escapeHtml(topD?.[0] || '—') + (topD?.[1] ? ' (' + topD[1] + '次)' : '') + '</td>' +
-                    '<td>' + escapeHtml(fmtRv(topR?.[0] || '—')) + (topR?.[1] ? ' (' + topR[1] + '次)' : '') + '</td></tr>';
-            }).join('') +
-            '</tbody></table></div>';
-
-        // 存储前五数据供出卷使用（D/E模块已移至数据分析中心）
-        const _rvCatStats = {};
-        rows.forEach(row => {
-            const r = getVal(row, errorReviewerCol); const c = getVal(row, errorCategoryCol);
-            if (r && c) { if (!_rvCatStats[r]) _rvCatStats[r] = {}; _rvCatStats[r][c] = (_rvCatStats[r][c] || 0) + 1; }
-        });
-        window._errorTop5 = rvSorted.slice(0, 5).map(([name, count]) => ({
-            name, count, percentage: (count/total*100).toFixed(1),
-            topCategory: Object.entries(_rvCatStats[name] || {}).sort((a,b) => b[1]-a[1])[0]?.[0] || '—',
-            categories: _rvCatStats[name] || {}
-        }));
-
-        document.getElementById('errorResultContent').innerHTML = html;
-
-        // 绑定事件
-        setTimeout(() => {
-            // 趋势按钮点击 → 弹出趋势卡片
-            document.querySelectorAll('.trend-popup-btn').forEach(btn => {
-                btn.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    const idx = parseInt(this.getAttribute('data-trend-idx'));
-                    const store = window._trendStore || {};
-                    const entry = store[idx];
-                    if (!entry) return;
-                    const d = entry.data;
-                    const m = Math.max(...d.map(function(x){return x.count}), 1);
-                    const svgW2 = 400, svgH2 = 100, pad2 = 15;
-                    const pts = d.map(function(dd,i){
-                        var x = pad2 + (i/Math.max(1,d.length-1))*(svgW2-pad2*2);
-                        var y = svgH2 - pad2 - (dd.count/m)*(svgH2-pad2*2);
-                        return x.toFixed(1)+','+y.toFixed(1);
-                    }).join(' ');
-                    var html = '<div class="modal-overlay" id="__tdOverlay"><div class="modal-container" style="max-width:550px">'+
-                        '<div class="modal-header" style="background:#1f3a6b"><span>📈 '+escapeHtml(fmtRv(entry.name))+' — 周期趋势</span><button class="modal-close-btn">✕</button></div>'+
-                        '<div class="modal-body" style="text-align:center">'+
-                        '<svg width="'+svgW2+'" height="'+svgH2+'"><polyline points="'+pts+'" fill="none" stroke="#c0392b" stroke-width="2"/>'+
-                        d.map(function(dd,i){var x=pad2+(i/Math.max(1,d.length-1))*(svgW2-pad2*2);var y=svgH2-pad2-(dd.count/m)*(svgH2-pad2*2);var c=i===0?'#c0392b':'#94a3b8';return'<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="4" fill="'+c+'"/>';}).join('')+
-                        '</svg><div style="margin-top:14px">'+
-                        d.map(function(dd,i){var ic=i===0;return'<div class="trend-period-row" data-period-key="'+dd.key+'" data-reviewer="'+entry.name.replace(/"/g,'&quot;')+'" style="display:flex;justify-content:space-between;padding:8px 14px;margin-bottom:4px;background:'+(ic?'#fff5f5':'#f8fafc')+';border-radius:8px;border:1px solid '+(ic?'#fde8e8':'#eef2f6')+';cursor:pointer"><span style="font-weight:'+(ic?700:400)+';color:'+(ic?'#c0392b':'#1e2a3a')+'">'+(ic?'📌 本期 ':'')+dd.label+'</span><span style="font-weight:700">'+dd.count+' 条</span></div>';}).join('')+
-                        '</div></div></div></div>';
-                    var old = document.getElementById('__tdOverlay'); if(old) old.remove();
-                    var wrap = document.createElement('div'); wrap.innerHTML = html;
-                    var ov = wrap.firstChild; document.body.appendChild(ov);
-                    ov.querySelector('.modal-close-btn').onclick = function(){ ov.remove(); };
-                    ov.onclick = function(ev){ if(ev.target === ov) ov.remove(); };
-                    ov.querySelectorAll('.trend-period-row').forEach(function(pr){
-                        pr.onclick = function(ev){ ev.stopPropagation();
-                            var pk = this.getAttribute('data-period-key');
-                            var rn = this.getAttribute('data-reviewer');
-                            var allR = errorAllRows || [];
-                            var gv = function(row,col){ return col>=0?String(row[col]||'').trim():''; };
-                            var pRows = getErrorRowsInPeriodEA(pk);
-                            var filtered = pRows.filter(function(row){ return gv(row, errorReviewerCol) === rn; });
-                            if(filtered.length===0){ alert('该周期无此初审数据'); return; }
-                            var saved = window._errorAnalysisRows;
-                            window._errorAnalysisRows = filtered;
-                            openReviewerSourcePopup(rn);
-                            window._errorAnalysisRows = saved;
-                        };
-                        pr.addEventListener('mouseover', function(){ this.style.boxShadow='0 2px 8px rgba(0,0,0,0.1)'; });
-                        pr.addEventListener('mouseout', function(){ this.style.boxShadow='none'; });
-                    });
-                });
-                btn.addEventListener('mouseover', function(){ this.style.background = '#f1f5f9'; });
-                btn.addEventListener('mouseout', function(){ this.style.background = '#fafbfc'; });
-            });
-            document.querySelectorAll('[data-genexam]').forEach(btn => {
-                btn.onclick = function(e) { e.stopPropagation(); generateExamForReviewer(this.dataset.genexam); };
-            });
-            document.querySelectorAll('[data-genexam2]').forEach(btn => {
-                btn.onclick = function() { generateExamForReviewer(this.dataset.genexam2); };
-            });
-        }, 100);
-    }
-
-    function openEASourceDetail(cardKey) {
-        const cardData = window._eaCardData || [];
-        const card = cardData.find(d => d.key === cardKey);
-        if (!card) return;
-        const baseTotal = window._eaBaseTotal || 1;
-        const pct = (card.count / baseTotal * 100).toFixed(1);
-        const barW = Math.min(100, Math.max(3, parseFloat(pct)));
-        // 计算弹窗顶部配色：按占比在卡片间归一化
-        const allPcts = cardData.map(d => d.count / baseTotal * 100);
-        const maxPct2 = allPcts.length > 0 ? Math.max(...allPcts) : 1;
-        const v2 = maxPct2 > 0 ? Math.min(1, Math.max(0, parseFloat(pct) / maxPct2)) : 0;
-        const hr = 220 + Math.round(35 * v2);
-        const hg = Math.round(180 * (1 - v2) + 40);
-        const hb = Math.round(80 * (1 - v2));
-        const headerClr = 'rgb(' + Math.min(255, hr) + ',' + Math.min(255, hg) + ',' + Math.min(255, hb) + ')';
-
-        const old = document.getElementById('eaSourceDetailOverlay');
-        if (old) old.remove();
-
-        const overlay = document.createElement('div');
-        overlay.id = 'eaSourceDetailOverlay';
-        overlay.className = 'modal-overlay';
-        const allDetails = card.details;
-        const showLimit = 5;
-        const detailId = 'eaDetailList_' + cardKey;
-
-        // 该卡片内条目间最大占比（归一化）
-        const detailMaxPct = allDetails.length > 0 ? Math.max(...allDetails.map(dt => dt.count / card.count * 100)) : 1;
-        const detailGradient = (pct) => {
-            const v = detailMaxPct > 0 ? Math.min(1, Math.max(0, parseFloat(pct) / detailMaxPct)) : 0;
-            const r = 220 + Math.round(35 * v);
-            const g = Math.round(180 * (1 - v) + 40);
-            const b = Math.round(80 * (1 - v));
-            return 'rgb(' + Math.min(255, r) + ',' + Math.min(255, g) + ',' + Math.min(255, b) + ')';
-        };
-
-        const renderItem = (dt, i) => {
-            const dpct = (dt.count / card.count * 100).toFixed(1);
-            const dbarW = Math.min(100, Math.max(3, parseFloat(dpct)));
-            const dclr = detailGradient(dpct);
-            return '<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:6px;background:#f8fafc;border-radius:10px;border:1px solid #eef2f6;">' +
-                '<span style="color:#94a3b8;font-size:0.7rem;flex-shrink:0;">#' + (i+1) + '</span>' +
-                '<div style="flex:1;min-width:0;">' +
-                '<div style="font-size:0.85rem;color:#1e2a3a;margin-bottom:4px;word-break:break-all;">' + escapeHtml(dt.text) + '</div>' +
-                '<div style="display:flex;align-items:center;gap:8px;">' +
-                '<span style="font-size:0.7rem;color:#64748b;">共 ' + dt.count + ' 条</span>' +
-                '<div style="flex:1;min-width:60px;display:flex;align-items:center;gap:4px;">' +
-                '<div style="height:4px;background:#eef2f6;border-radius:2px;flex:1;"><div style="width:' + dbarW + '%;height:100%;background:' + dclr + ';border-radius:2px;"></div></div>' +
-                '<span style="font-size:0.65rem;font-weight:600;color:' + dclr + ';">' + dpct + '%</span></div>' +
-                '</div></div>' +
-                '<button class="action-btn" style="flex-shrink:0;font-size:0.7rem;padding:4px 12px;background:' + card.color + ';color:white;" onclick="event.stopPropagation();openEADetailView(\'' + escapeJsInAttr(cardKey) + '\', ' + i + ')">查看详细 ▸</button>' +
-                '</div>';
-        };
-
-        overlay.innerHTML = '<div class="modal-container" style="max-width:750px;">' +
-            '<div class="modal-header" style="background:linear-gradient(135deg,' + headerClr + ',' + headerClr.replace(/rgb\((\d+),(\d+),(\d+)\)/, function(m,r,g,b){ return 'rgb('+Math.max(0,parseInt(r)-40)+','+Math.max(0,parseInt(g)-40)+','+Math.max(0,parseInt(b)-20)+')'; }) + ');">' +
-            '<span>' + card.icon + ' ' + card.label + ' — ' + card.count + '条 | 占比 ' + pct + '%</span>' +
-            '<button class="modal-close-btn">✕</button></div>' +
-            '<div class="modal-body" style="max-height:65vh;overflow-y:auto;">' +
-            '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:12px;background:#f8fafc;border-radius:10px;">' +
-            '<span style="font-weight:700;color:#1e2a3a;">占比：</span>' +
-            '<span style="font-size:1.2rem;font-weight:700;color:' + card.color + ';">' + pct + '%</span>' +
-            '<div style="flex:1;height:8px;background:#eef2f6;border-radius:4px;"><div style="width:' + barW + '%;height:100%;background:' + card.color + ';border-radius:4px;"></div></div>' +
-            '<span style="font-weight:600;">' + card.count + ' 条</span></div>' +
-            '<div id="' + detailId + '">' +
-            allDetails.slice(0, showLimit).map((dt, i) => renderItem(dt, i)).join('') +
-            '</div>' +
-            (allDetails.length > showLimit ?
-                '<div style="text-align:center;margin-top:12px;">' +
-                '<button class="analysis-type-btn" id="eaExpandBtn" style="font-size:0.8rem;">📋 展开全部（共' + allDetails.length + '条）</button>' +
-                '</div>' : '') +
-            '</div></div>';
-        document.body.appendChild(overlay);
-
-        const expandBtn = overlay.querySelector('#eaExpandBtn');
-        if (expandBtn) {
-            let expanded = false;
-            expandBtn.onclick = () => {
-                const container = overlay.querySelector('#' + detailId);
-                if (!container) return;
-                expanded = !expanded;
-                container.innerHTML = (expanded ? allDetails : allDetails.slice(0, showLimit)).map((dt, i) => renderItem(dt, i)).join('');
-                expandBtn.textContent = expanded ? '📂 收起' : '📋 展开全部（共' + allDetails.length + '条）';
-            };
-        }
-
-        overlay.querySelector('.modal-close-btn').onclick = () => overlay.remove();
-        overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
-    }
 
     // 共享的明细详情弹窗：按初审合并显示，质检码竖向排列（A模块和B模块共用）
     function showRSDetailViewPopup(detailData, cardLabel, cardColor) {
@@ -21224,82 +19677,6 @@ document.getElementById('mainContent').innerHTML =
     }
 
     // Level 2：查看详细 → 按初审合并显示（A模块用）
-    function openEADetailView(cardKey, detailIdx) {
-        const cardData = window._eaCardData || [];
-        const card = cardData.find(d => d.key === cardKey);
-        if (!card || !card.details[detailIdx]) return;
-        const dt = card.details[detailIdx];
-        const dpct = (dt.count / card.count * 100).toFixed(1);
-        const dbarW = Math.min(100, Math.max(3, parseFloat(dpct)));
-
-        const old = document.getElementById('eaDetailViewOverlay');
-        if (old) old.remove();
-
-        // 生成所有QC码竖向排列的文本（用于复制）
-        const allQCCodes = [];
-        dt.reviewers.forEach(r => { r.qcCodes.forEach(qc => allQCCodes.push(qc)); });
-        const qcVerticalText = allQCCodes.join('\n');
-
-        // 该明细内初审间最大占比（归一化）
-        const rvMaxPct2 = dt.reviewers.length > 0 ? Math.max(...dt.reviewers.map(r => r.count / dt.count * 100)) : 1;
-        const rvGradient = (pct) => {
-            const v = rvMaxPct2 > 0 ? Math.min(1, Math.max(0, parseFloat(pct) / rvMaxPct2)) : 0;
-            const rr = 220 + Math.round(35 * v);
-            const gg = Math.round(180 * (1 - v) + 40);
-            const bb = Math.round(80 * (1 - v));
-            return 'rgb(' + Math.min(255, rr) + ',' + Math.min(255, gg) + ',' + Math.min(255, bb) + ')';
-        };
-
-        const overlay = document.createElement('div');
-        overlay.id = 'eaDetailViewOverlay';
-        overlay.className = 'modal-overlay';
-        overlay.innerHTML = '<div class="modal-container" style="max-width:700px;">' +
-            '<div class="modal-header" style="background:' + card.color + ';">' +
-            '<span>📋 明细详情</span>' +
-            '<button class="modal-close-btn">✕</button></div>' +
-            '<div class="modal-body" style="max-height:65vh;overflow-y:auto;">' +
-            '<div style="background:#f8fafc;border-radius:12px;padding:14px;margin-bottom:12px;">' +
-            '<div style="font-weight:600;color:#1e2a3a;margin-bottom:8px;">📝 详细内容</div>' +
-            '<div style="font-size:0.9rem;color:#1e2a3a;line-height:1.6;word-break:break-all;">' + escapeHtml(dt.text) + '</div></div>' +
-            '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#f8fafc;border-radius:10px;margin-bottom:12px;">' +
-            '<span style="font-weight:600;color:#1e2a3a;">占比：</span>' +
-            '<span style="font-weight:700;color:' + rvGradient(dpct) + ';">' + dpct + '%</span>' +
-            '<div style="flex:1;height:6px;background:#eef2f6;border-radius:3px;"><div style="width:' + dbarW + '%;height:100%;background:' + rvGradient(dpct) + ';border-radius:3px;"></div></div>' +
-            '<span>' + dt.count + ' 条</span></div>' +
-            '<div style="font-weight:600;color:#1e2a3a;margin-bottom:8px;">👤 初审明细（' + dt.reviewers.length + ' 人）</div>' +
-            dt.reviewers.map((r, ri) => {
-                const rpct = (r.count / dt.count * 100).toFixed(1);
-                const rbarW = Math.min(100, Math.max(3, parseFloat(rpct)));
-                const rclr = rvGradient(rpct);
-                return '<div style="background:#f8fafc;border-radius:10px;padding:12px;margin-bottom:8px;border:1px solid #eef2f6;">' +
-                    '<div style="display:flex;align-items:flex-start;gap:12px;">' +
-                    '<div style="flex:1;min-width:0;">' +
-                    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
-                    '<span style="font-weight:600;font-size:0.9rem;">' + escapeHtml(fmtRvGlobal(r.name)) + '</span>' +
-                    '<span style="font-size:0.75rem;color:#64748b;">' + r.count + ' 次 (<span style="font-weight:600;color:' + rclr + ';">' + rpct + '%</span>)</span></div>' +
-                    '<div style="height:4px;background:#eef2f6;border-radius:2px;margin-bottom:4px;"><div style="width:' + rbarW + '%;height:100%;background:' + rclr + ';border-radius:2px;"></div></div>' +
-                    '</div>' +
-                    '<div style="flex-shrink:0;text-align:right;">' +
-                    (r.qcCodes.length > 0 ? r.qcCodes.map(qc =>
-                        '<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">' +
-                        '<code style="background:#eef2f6;padding:2px 6px;border-radius:4px;font-size:0.7rem;">' + escapeHtml(qc) + '</code>' +
-                        '<button class="action-btn" style="font-size:0.55rem;padding:1px 5px;" onclick="event.stopPropagation();copyQCCode(\'' + escapeJsInAttr(qc) + '\', this)">📋</button></div>'
-                    ).join('') : '<span style="font-size:0.65rem;color:#cbd5e1;">无质检码</span>') +
-                    '</div></div></div>';
-            }).join('') +
-            // 复制按钮
-            (allQCCodes.length > 0 ? '<div style="text-align:center;margin-top:12px;">' +
-                '<button class="generate-btn" id="btnCopyAllQC" style="font-size:0.8rem;padding:8px 20px;">📋 复制全部质检码（竖向）</button>' +
-                '<div style="font-size:0.65rem;color:#94a3b8;margin-top:4px;">复制后为竖向排列</div></div>' : '') +
-            '</div></div>';
-        document.body.appendChild(overlay);
-
-        overlay.querySelector('.modal-close-btn').onclick = () => overlay.remove();
-        overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
-
-        const btnCopyAll = overlay.querySelector('#btnCopyAllQC');
-        if (btnCopyAll) btnCopyAll.onclick = () => copyQCCode(qcVerticalText, btnCopyAll);
-    }
 
     function copyQCCode(code, btn) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -21496,92 +19873,8 @@ document.getElementById('mainContent').innerHTML =
         showRSDetailViewPopup(dt, dt.cardLabel, dt.cardColor);
     }
 
-    function openTrendDetailPopup(rowIdx) {
-        const store = window._trendStore || {};
-        const entry = store[rowIdx];
-        if (!entry) return;
-        const reviewerName = entry.name;
-        const trendData = entry.data;
-        const maxCount = Math.max(...trendData.map(d => d.count), 1);
-        const svgW = 400, svgH = 100, pad = 15;
-        const pts = trendData.map((d, i) => {
-            const x = pad + (i / Math.max(1, trendData.length - 1)) * (svgW - pad * 2);
-            const y = svgH - pad - (d.count / maxCount) * (svgH - pad * 2);
-            return x.toFixed(1) + ',' + y.toFixed(1);
-        }).join(' ');
-        const sparkBig = '<svg width="' + svgW + '" height="' + svgH + '" style="display:block;margin:0 auto;">' +
-            '<polyline points="' + pts + '" fill="none" stroke="#c0392b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
-            trendData.map((d, i) => {
-                const x = pad + (i / Math.max(1, trendData.length - 1)) * (svgW - pad * 2);
-                const y = svgH - pad - (d.count / maxCount) * (svgH - pad * 2);
-                const clr = i === 0 ? '#c0392b' : '#94a3b8';
-                return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="' + clr + '"/>';
-            }).join('') + '</svg>';
-
-        const safeName = escapeJsInAttr(reviewerName);
-
-        const old = document.getElementById('trendDetailOverlay');
-        if (old) old.remove();
-        const overlay = document.createElement('div');
-        overlay.id = 'trendDetailOverlay';
-        overlay.className = 'modal-overlay';
-        overlay.innerHTML = '<div class="modal-container" style="max-width:550px;">' +
-            '<div class="modal-header" style="background:#1f3a6b;">' +
-            '<span>📈 ' + escapeHtml(fmtRvGlobal(reviewerName)) + ' — 周期趋势</span>' +
-            '<button class="modal-close-btn">✕</button></div>' +
-            '<div class="modal-body" style="text-align:center;">' +
-            sparkBig +
-            '<div style="margin-top:16px;">' +
-            trendData.map((d, i) => {
-                const isCurrent = i === 0;
-                const dpct = maxCount > 0 ? (d.count / maxCount * 100).toFixed(0) : 0;
-                return '<div class="trend-period-row2" data-period-key="' + escapeHtml(d.key) + '" data-reviewer="' + escapeHtml(reviewerName).replace(/"/g, '&quot;') + '" style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;margin-bottom:4px;background:' + (isCurrent ? '#fff5f5' : '#f8fafc') + ';border-radius:8px;border:1px solid ' + (isCurrent ? '#fde8e8' : '#eef2f6') + ';cursor:pointer;">' +
-                    '<span style="font-weight:' + (isCurrent ? '700' : '400') + ';color:' + (isCurrent ? '#c0392b' : '#1e2a3a') + ';">' + (isCurrent ? '📌 本期 ' : '') + escapeHtml(d.label) + '</span>' +
-                    '<div style="display:flex;align-items:center;gap:8px;">' +
-                    '<span style="font-weight:700;font-size:1.1rem;">' + d.count + ' 条</span>' +
-                    '<div style="width:80px;height:6px;background:#eef2f6;border-radius:3px;"><div style="width:' + Math.max(3, dpct) + '%;height:100%;background:' + (isLast ? '#c0392b' : '#94a3b8') + ';border-radius:3px;"></div></div>' +
-                    '<span style="font-size:0.6rem;color:#94a3b8;">▸</span>' +
-                    '</div></div>';
-            }).join('') +
-            '</div></div></div>';
-        document.body.appendChild(overlay);
-        overlay.querySelector('.modal-close-btn').onclick = () => overlay.remove();
-        overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
-        overlay.querySelectorAll('.trend-period-row2').forEach(pr => {
-            pr.onclick = function(e) { e.stopPropagation();
-                var pk = this.getAttribute('data-period-key');
-                var rn = this.getAttribute('data-reviewer');
-                var allR = errorAllRows || [];
-                var gv = function(row,col){ return col>=0?String(row[col]||'').trim():''; };
-                var pRows = getErrorRowsInPeriodEA(pk);
-                var filtered = pRows.filter(function(row){ return gv(row, errorReviewerCol) === rn; });
-                if(filtered.length===0){ alert('该周期无此初审数据'); return; }
-                var saved = window._errorAnalysisRows;
-                window._errorAnalysisRows = filtered;
-                openReviewerSourcePopup(rn);
-                window._errorAnalysisRows = saved;
-            };
-            pr.addEventListener('mouseover', function(){ this.style.boxShadow='0 2px 8px rgba(0,0,0,0.08)'; });
-            pr.addEventListener('mouseout', function(){ this.style.boxShadow='none'; });
-        });
-    }
 
     // 点击趋势弹窗中的周期条目 → 筛选该初审在该周期的数据，显示来源分布（复用 openReviewerSourcePopup 逻辑）
-    function openTrendPeriodDetail(reviewerName, periodKey) {
-        const allRows = errorAllRows || window._errorAnalysisRows || [];
-        const getVal = (row, col) => col >= 0 ? String(row[col] || '').trim() : '';
-
-        // 直接用 periodKey 筛选该周期数据
-        const periodRows = getErrorRowsInPeriodEA(periodKey);
-        const filtered = periodRows.filter(row => getVal(row, errorReviewerCol) === reviewerName);
-        if (filtered.length === 0) { alert('该周期无此初审的数据'); return; }
-
-        // 临时替换全局 rows 并调用 openReviewerSourcePopup
-        const savedRows = window._errorAnalysisRows;
-        window._errorAnalysisRows = filtered;
-        openReviewerSourcePopup(reviewerName);
-        window._errorAnalysisRows = savedRows;
-    }
 
     function toggleRSDetailList(detailId, allData, btn) {
         const container = document.getElementById(detailId);
@@ -21664,146 +19957,6 @@ document.getElementById('mainContent').innerHTML =
         return union > 0 ? intersection / union : 0;
     }
 
-    function openCatDetailPopup(catName) {
-        const rows = window._errorAnalysisRows || [];
-        const getVal = (row, col) => col >= 0 ? String(row[col] || '').trim() : '';
-        const catRows = rows.filter(row => getVal(row, errorCategoryCol) === catName);
-        if (catRows.length === 0) { alert('无数据'); return; }
-
-        // 第一遍：精确匹配分组
-        const rawMap = {};
-        catRows.forEach(row => {
-            const detail = normalizeDetail(getVal(row, errorDetailCol) || '无明细');
-            const reviewer = getVal(row, errorReviewerCol);
-            const qcCode = getVal(row, errorQcCodeCol);
-            if (!rawMap[detail]) rawMap[detail] = { count: 0, reviewers: {} };
-            rawMap[detail].count++;
-            if (reviewer) {
-                if (!rawMap[detail].reviewers[reviewer]) rawMap[detail].reviewers[reviewer] = { count: 0, qcCodes: [] };
-                rawMap[detail].reviewers[reviewer].count++;
-                if (qcCode && !rawMap[detail].reviewers[reviewer].qcCodes.includes(qcCode)) {
-                    rawMap[detail].reviewers[reviewer].qcCodes.push(qcCode);
-                }
-            }
-        });
-
-        // 第二遍：相似度聚类（SIM_THRESHOLD = 0.45）
-        const rawEntries = Object.entries(rawMap).sort((a, b) => b[1].count - a[1].count);
-        const SIM_THRESHOLD = 0.45;
-        const clusters = []; // [{ canonical, variants: {text: count}, reviewers: {name: {count, qcCodes}} }]
-        const assigned = new Set();
-
-        rawEntries.forEach(([text, info], i) => {
-            if (assigned.has(i)) return;
-            const cluster = {
-                canonical: text,
-                variants: { [text]: info.count },
-                reviewers: {}
-            };
-            // 深拷贝 reviewers
-            Object.entries(info.reviewers).forEach(([name, rd]) => {
-                cluster.reviewers[name] = { count: rd.count, qcCodes: [...rd.qcCodes] };
-            });
-            assigned.add(i);
-
-            // 查找相似条目
-            for (let j = i + 1; j < rawEntries.length; j++) {
-                if (assigned.has(j)) continue;
-                const [otherText, otherInfo] = rawEntries[j];
-                const sim = chineseTextSimilar(text, otherText);
-                if (sim >= SIM_THRESHOLD) {
-                    assigned.add(j);
-                    // 合并 variants：选出现次数更多的作为 canonical
-                    cluster.variants[otherText] = otherInfo.count;
-                    if (otherInfo.count > (cluster.variants[cluster.canonical] || 0)) {
-                        cluster.canonical = otherText;
-                    }
-                    // 合并 reviewers
-                    Object.entries(otherInfo.reviewers).forEach(([name, rd]) => {
-                        if (!cluster.reviewers[name]) cluster.reviewers[name] = { count: 0, qcCodes: [] };
-                        cluster.reviewers[name].count += rd.count;
-                        rd.qcCodes.forEach(qc => {
-                            if (!cluster.reviewers[name].qcCodes.includes(qc)) {
-                                cluster.reviewers[name].qcCodes.push(qc);
-                            }
-                        });
-                    });
-                }
-            }
-            clusters.push(cluster);
-        });
-
-        // 重新计算每个 cluster 的总 count
-        clusters.forEach(cl => {
-            cl.count = Object.values(cl.variants).reduce((s, c) => s + c, 0);
-        });
-        clusters.sort((a, b) => b.count - a.count);
-
-        // 存储到全局供子详情弹窗使用
-        window._catClusters = clusters;
-        window._catDetailName = catName;
-        window._catDetailTotal = catRows.length;
-
-        const maxPct = clusters.length > 0 ? Math.max(...clusters.map(cl => cl.count / catRows.length * 100)) : 1;
-        const mkG = (pct) => {
-            const v = maxPct > 0 ? Math.min(1, Math.max(0, parseFloat(pct) / maxPct)) : 0;
-            return 'rgb(' + Math.min(255, 220 + Math.round(35 * v)) + ',' + Math.min(255, Math.round(180 * (1 - v) + 40)) + ',' + Math.min(255, Math.round(80 * (1 - v))) + ')';
-        };
-
-        const old = document.getElementById('catDetailOverlay');
-        if (old) old.remove();
-        const overlay = document.createElement('div');
-        overlay.id = 'catDetailOverlay';
-        overlay.className = 'modal-overlay';
-        overlay.innerHTML = '<div class="modal-container" style="max-width:780px;">' +
-            '<div class="modal-header" style="background:#1f3a6b;">' +
-            '<span>📋 ' + escapeHtml(catName) + ' — 共 ' + catRows.length + ' 条</span>' +
-            '<button class="modal-close-btn">✕</button></div>' +
-            '<div class="modal-body" style="max-height:65vh;overflow-y:auto;">' +
-            '<div style="font-size:0.7rem;color:#94a3b8;margin-bottom:10px;">💡 意思相近的明细已自动合并，点击条目可查看原始明细变体</div>' +
-            clusters.map((cl, i) => {
-                const dpct = (cl.count / catRows.length * 100).toFixed(1);
-                const clr = mkG(dpct);
-                const rvSorted = Object.entries(cl.reviewers).sort((a, b) => b[1].count - a[1].count);
-                const rvNames = rvSorted.map(([name, rd]) => escapeHtml(fmtRvGlobal(name)) + (rd.count > 1 ? ' &times;' + rd.count : '')).join('、');
-                const variantKeys = Object.keys(cl.variants);
-                const hasVariants = variantKeys.length > 1;
-                return '<div class="cat-detail-row" data-cluster-idx="' + i + '" style="cursor:pointer;background:#f8fafc;border-radius:10px;padding:12px 14px;margin-bottom:8px;border:1px solid #eef2f6;transition:0.15s;" ' +
-                    'onmouseover="this.style.background=\'#eef2ff\';this.style.borderColor=\'#cbd5e1\'" onmouseout="this.style.background=\'#f8fafc\';this.style.borderColor=\'#eef2f6\'">' +
-                    '<div style="display:flex;align-items:flex-start;gap:12px;">' +
-                    // 左侧：排名 + 明细内容 + 占比条
-                    '<div style="flex:1;min-width:0;">' +
-                    '<span style="color:#94a3b8;font-size:0.65rem;">#' + (i+1) + '</span> ' +
-                    '<span style="font-size:0.88rem;color:#1e2a3a;font-weight:500;">' + escapeHtml(cl.canonical) + '</span>' +
-                    (hasVariants ? '<span style="font-size:0.6rem;color:#e67e22;margin-left:4px;" title="含' + variantKeys.length + '种相近写法">🔄 ' + variantKeys.length + '种写法</span>' : '') +
-                    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px;">' +
-                    '<span style="font-size:0.8rem;font-weight:700;color:' + clr + ';">' + dpct + '%</span>' +
-                    '<div style="flex:1;min-width:80px;height:5px;background:#eef2f6;border-radius:3px;"><div style="width:' + Math.max(3, parseFloat(dpct)) + '%;height:100%;background:' + clr + ';border-radius:3px;"></div></div>' +
-                    '<span style="font-size:0.7rem;color:#64748b;white-space:nowrap;">' + cl.count + ' 条</span>' +
-                    '</div></div>' +
-                    // 右侧：初审名字
-                    '<div style="flex-shrink:0;text-align:right;max-width:45%;">' +
-                    '<div style="font-size:0.72rem;color:#5e6f8d;line-height:1.5;">👤 ' + rvNames + '</div>' +
-                    '<div style="font-size:0.6rem;color:#94a3b8;margin-top:2px;">点击查看详情 ▸</div>' +
-                    '</div></div></div>';
-            }).join('') +
-            '</div></div>';
-        document.body.appendChild(overlay);
-        overlay.querySelector('.modal-close-btn').onclick = () => overlay.remove();
-        overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
-
-        // 绑定明细条目点击 → 打开子详情弹窗
-        overlay.querySelectorAll('.cat-detail-row').forEach(rowEl => {
-            rowEl.onclick = function(e) {
-                e.stopPropagation();
-                const clusterIdx = parseInt(this.getAttribute('data-cluster-idx'));
-                const allClusters = window._catClusters || [];
-                if (clusterIdx >= 0 && clusterIdx < allClusters.length) {
-                    openCatSubDetailPopup(allClusters[clusterIdx]);
-                }
-            };
-        });
-    }
 
     // 周报/月报A模块明细弹窗：点击明细条目 → 显示初审+质检码
     function openReportDetailPopup(detailText, filterSrc) {
@@ -21889,144 +20042,7 @@ document.getElementById('mainContent').innerHTML =
     }
 
     // C模块子详情弹窗：显示合并后的详情（含所有原始变体、初审、质检码）
-    function openCatSubDetailPopup(cluster) {
-        const total = window._catDetailTotal || 1;
-        const dpct = (cluster.count / total * 100).toFixed(1);
-        const rvSorted = Object.entries(cluster.reviewers).sort((a, b) => b[1].count - a[1].count);
-        const rvMaxPct = rvSorted.length > 0 ? Math.max(...rvSorted.map(([, rd]) => rd.count / cluster.count * 100)) : 1;
 
-        const rvGradient = (pct) => {
-            const v = rvMaxPct > 0 ? Math.min(1, Math.max(0, parseFloat(pct) / rvMaxPct)) : 0;
-            return 'rgb(' + Math.min(255, 220 + Math.round(35 * v)) + ',' + Math.min(255, Math.round(180 * (1 - v) + 40)) + ',' + Math.min(255, Math.round(80 * (1 - v))) + ')';
-        };
-
-        // 收集所有质检码
-        const allQCCodes = [];
-        rvSorted.forEach(([, rd]) => { rd.qcCodes.forEach(qc => allQCCodes.push(qc)); });
-        const qcVerticalText = [...new Set(allQCCodes)].join('\n');
-
-        // 原始变体列表
-        const variantEntries = Object.entries(cluster.variants).sort((a, b) => b[1] - a[1]);
-        const hasVariants = variantEntries.length > 1;
-
-        const old = document.getElementById('catSubDetailOverlay');
-        if (old) old.remove();
-
-        const overlay = document.createElement('div');
-        overlay.id = 'catSubDetailOverlay';
-        overlay.className = 'modal-overlay';
-        overlay.innerHTML = '<div class="modal-container" style="max-width:700px;">' +
-            '<div class="modal-header" style="background:linear-gradient(135deg,#2a5298,#1f3a6b);">' +
-            '<span>📝 明细详情</span>' +
-            '<button class="modal-close-btn">✕</button></div>' +
-            '<div class="modal-body" style="max-height:65vh;overflow-y:auto;">' +
-            // 详细内容区（展示 canonical + 变体列表）
-            '<div style="background:#f8fafc;border-radius:12px;padding:14px;margin-bottom:12px;">' +
-            '<div style="font-weight:600;color:#1e2a3a;margin-bottom:8px;">📝 详细内容</div>' +
-            '<div style="font-size:0.9rem;color:#1e2a3a;line-height:1.6;word-break:break-all;font-weight:600;">' + escapeHtml(cluster.canonical) + '</div>' +
-            (hasVariants ? '<div style="margin-top:10px;border-top:1px dashed #e0e4ea;padding-top:8px;">' +
-                '<div style="font-size:0.7rem;color:#94a3b8;margin-bottom:4px;">📋 原始明细变体（' + variantEntries.length + ' 种写法）：</div>' +
-                variantEntries.map(([t, c]) => '<div style="font-size:0.75rem;color:#5e6f8d;padding:2px 0;display:flex;justify-content:space-between;">' +
-                    '<span>' + escapeHtml(t) + '</span><span style="color:#94a3b8;">' + c + '条</span></div>').join('') +
-                '</div>' : '') +
-            '</div>' +
-            // 占比和条数
-            '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#f8fafc;border-radius:10px;margin-bottom:12px;">' +
-            '<span style="font-weight:600;">占比：</span>' +
-            '<span style="font-weight:700;color:' + rvGradient(dpct) + ';font-size:1.1rem;">' + dpct + '%</span>' +
-            '<div style="flex:1;height:6px;background:#eef2f6;border-radius:3px;"><div style="width:' + Math.max(3, Math.min(100, parseFloat(dpct))) + '%;height:100%;background:' + rvGradient(dpct) + ';border-radius:3px;"></div></div>' +
-            '<span>' + cluster.count + ' 条</span></div>' +
-            // 初审明细列表（含质检码）
-            '<div style="font-weight:600;color:#1e2a3a;margin-bottom:8px;">👤 初审明细（' + rvSorted.length + ' 人）</div>' +
-            rvSorted.map(([name, rd]) => {
-                const rpct = (rd.count / cluster.count * 100).toFixed(1);
-                const rbarW = Math.min(100, Math.max(3, parseFloat(rpct)));
-                const rclr = rvGradient(rpct);
-                return '<div style="background:#f8fafc;border-radius:10px;padding:12px;margin-bottom:8px;border:1px solid #eef2f6;">' +
-                    '<div style="display:flex;align-items:flex-start;gap:12px;">' +
-                    '<div style="flex:1;min-width:0;">' +
-                    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
-                    '<span style="font-weight:600;font-size:0.9rem;">' + escapeHtml(fmtRvGlobal(name)) + '</span>' +
-                    '<span style="font-size:0.75rem;">' + rd.count + ' 次 (<span style="font-weight:600;color:' + rclr + ';">' + rpct + '%</span>)</span></div>' +
-                    '<div style="height:4px;background:#eef2f6;border-radius:2px;margin-bottom:4px;"><div style="width:' + rbarW + '%;height:100%;background:' + rclr + ';border-radius:2px;"></div></div></div>' +
-                    '<div style="flex-shrink:0;text-align:right;">' +
-                    (rd.qcCodes.length > 0 ? rd.qcCodes.map(qc =>
-                        '<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">' +
-                        '<code style="background:#eef2f6;padding:2px 6px;border-radius:4px;font-size:0.7rem;">' + escapeHtml(qc) + '</code>' +
-                        '<button class="action-btn" style="font-size:0.55rem;padding:1px 5px;" onclick="event.stopPropagation();copyQCCode(\'' + escapeJsInAttr(qc) + '\', this)">📋</button></div>'
-                    ).join('') : '<span style="font-size:0.65rem;color:#cbd5e1;">无质检码</span>') +
-                    '</div></div></div>';
-            }).join('') +
-            // 复制全部质检码按钮
-            (allQCCodes.length > 0 ? '<div style="text-align:center;margin-top:12px;border-top:1px solid #eef2f6;padding-top:12px;">' +
-                '<button class="generate-btn" id="btnCopyAllCatQC" style="font-size:0.8rem;padding:8px 20px;">📋 复制全部质检码（竖向）</button>' +
-                '<div style="font-size:0.65rem;color:#94a3b8;margin-top:4px;">复制后为竖向排列</div></div>' : '') +
-            '</div></div>';
-        document.body.appendChild(overlay);
-        overlay.querySelector('.modal-close-btn').onclick = () => overlay.remove();
-        overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
-        const btnCopyAll = overlay.querySelector('#btnCopyAllCatQC');
-        if (btnCopyAll) btnCopyAll.onclick = () => copyQCCode(qcVerticalText, btnCopyAll);
-    }
-
-    function openDetailItemPopup(detailText, categoryName) {
-        if (!detailText || detailText === '—') return;
-        const rows = window._errorAnalysisRows || [];
-        const getVal = (row, col) => col >= 0 ? String(row[col] || '').trim() : '';
-        let dtRows = rows.filter(row => normalizeDetail(getVal(row, errorDetailCol) || '') === detailText);
-        // 如果传入了类别维度，只显示该类别下的数据
-        if (categoryName) {
-            dtRows = dtRows.filter(row => getVal(row, errorCategoryCol) === categoryName);
-        }
-        if (dtRows.length === 0) { alert('无数据'); return; }
-
-        const reviewerMap = {};
-        dtRows.forEach(row => {
-            const r = getVal(row, errorReviewerCol) || '未知';
-            const cat = getVal(row, errorCategoryCol);
-            const qc = getVal(row, errorQcCodeCol);
-            if (!reviewerMap[r]) reviewerMap[r] = { count: 0, cats: {}, qcCodes: new Set() };
-            reviewerMap[r].count++;
-            if (cat) reviewerMap[r].cats[cat] = (reviewerMap[r].cats[cat] || 0) + 1;
-            if (qc) reviewerMap[r].qcCodes.add(qc);
-        });
-        const rvSorted = Object.entries(reviewerMap).sort((a, b) => b[1].count - a[1].count);
-        const maxPct = rvSorted.length > 0 ? Math.max(...rvSorted.map(([n, s]) => s.count / dtRows.length * 100)) : 1;
-        const mkG = (pct) => {
-            const v = maxPct > 0 ? Math.min(1, Math.max(0, parseFloat(pct) / maxPct)) : 0;
-            return 'rgb(' + Math.min(255, 220 + Math.round(35 * v)) + ',' + Math.min(255, Math.round(180 * (1 - v) + 40)) + ',' + Math.min(255, Math.round(80 * (1 - v))) + ')';
-        };
-
-        const old = document.getElementById('detailItemOverlay');
-        if (old) old.remove();
-        const overlay = document.createElement('div');
-        overlay.id = 'detailItemOverlay';
-        overlay.className = 'modal-overlay';
-        overlay.innerHTML = '<div class="modal-container" style="max-width:650px;">' +
-            '<div class="modal-header" style="background:#1f3a6b;">' +
-            '<span>📝 明细详情 — 共 ' + dtRows.length + ' 条</span>' +
-            '<button class="modal-close-btn">✕</button></div>' +
-            '<div class="modal-body" style="max-height:65vh;overflow-y:auto;">' +
-            '<div style="background:#f8fafc;border-radius:10px;padding:12px;margin-bottom:14px;font-size:0.9rem;">📝 ' + escapeHtml(detailText) + '</div>' +
-            '<div style="font-weight:600;margin-bottom:8px;">👤 涉及初审（' + rvSorted.length + ' 人）</div>' +
-            rvSorted.map(([name, st], i) => {
-                const rpct = (st.count / dtRows.length * 100).toFixed(1);
-                const clr = mkG(rpct);
-                const topCat = Object.entries(st.cats).sort((a, b) => b[1] - a[1])[0];
-                const qcs = Array.from(st.qcCodes);
-                return '<div style="background:#f8fafc;border-radius:10px;padding:10px 14px;margin-bottom:6px;border:1px solid #eef2f6;">' +
-                    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">' +
-                    '<span style="font-weight:600;">' + escapeHtml(fmtRvGlobal(name)) + '</span>' +
-                    '<span style="font-size:0.75rem;font-weight:600;color:' + clr + ';">' + st.count + ' 次 (' + rpct + '%)</span></div>' +
-                    '<div style="height:4px;background:#eef2f6;border-radius:2px;margin-bottom:4px;"><div style="width:' + Math.max(3, parseFloat(rpct)) + '%;height:100%;background:' + clr + ';border-radius:2px;"></div></div>' +
-                    '<div style="font-size:0.7rem;color:#64748b;">🏷️ ' + escapeHtml(topCat?.[0] || '—') + (topCat?.[1] ? ' (' + topCat[1] + ')' : '') +
-                    (qcs.length > 0 ? ' | 🔖 ' + qcs.join(', ') : '') + '</div></div>';
-            }).join('') +
-            '</div></div>';
-        document.body.appendChild(overlay);
-        overlay.querySelector('.modal-close-btn').onclick = () => overlay.remove();
-        overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
-    }
 
     // 生成试卷后直接推送飞书卡片给该初审人（无邮箱则提示手动复制链接）
     async function pushExamCardToReviewer(reviewerName, examCode, questionCount, statusEl) {
@@ -22991,19 +21007,6 @@ document.getElementById('mainContent').innerHTML =
         '</div>';
     }
 
-    function renderSubGroupCover(g, colors) {
-        var itemsWithLink = g.items.filter(function(it){return !!it.link;}).length;
-        var info = itemsWithLink + '/' + g.items.length + ' 有链接';
-        return '<div onclick="renderGroupDetail(\'' + escapeJsInAttr(g._id) + '\')" style="cursor:pointer;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,' + colors[0] + ',' + colors[1] + ');box-shadow:0 4px 20px rgba(0,0,0,0.1);transition:transform 0.2s;" onmouseover="this.style.transform=\'translateY(-2px)\';" onmouseout="this.style.transform=\'translateY(0)\';">' +
-            '<div style="padding:24px 18px;text-align:center;color:white;">' +
-                '<div style="font-size:2.2rem;margin-bottom:8px;">📂</div>' +
-                '<div style="font-weight:700;font-size:0.9rem;text-shadow:0 1px 2px rgba(0,0,0,0.15);">' + escapeHtml(g.title) + '</div>' +
-                '<div style="font-size:0.68rem;opacity:0.8;margin-top:4px;">' + g.items.length + ' 项课程</div>' +
-                '<div style="font-size:0.62rem;opacity:0.7;">' + info + '</div>' +
-                (g.deadline ? '<div style="font-size:0.62rem;margin-top:4px;background:rgba(255,255,255,0.25);display:inline-block;padding:2px 8px;border-radius:8px;">⏰ ' + escapeHtml(g.deadline) + '</div>' : '') +
-            '</div>' +
-        '</div>';
-    }
 
     // 存储结构化数据供钻取视图使用
     window._lmCategories = [];
@@ -23370,50 +21373,6 @@ document.getElementById('mainContent').innerHTML =
         '</div>';
     }
 
-    function renderGroupDetail(groupId) {
-        var g = null;
-        var allGroups = window._lmGroups || [];
-        for (var i = 0; i < allGroups.length; i++) {
-            if (allGroups[i]._id === groupId) { g = allGroups[i]; break; }
-        }
-        if (!g) return;
-        // 找到所属品类
-        var catIdx = 0;
-        var cats = window._lmCategories || [];
-        for (var j = 0; j < cats.length; j++) {
-            for (var k = 0; k < cats[j].groups.length; k++) {
-                if (cats[j].groups[k]._id === groupId) { catIdx = j; break; }
-            }
-        }
-        var colors = CATEGORY_COLORS[catIdx % CATEGORY_COLORS.length];
-        var container = document.getElementById('mainContent');
-        var itemsHtml = g.items.map(function(item) {
-            var linkHtml = '';
-            if (item.link) {
-                linkHtml = '<a href="' + item.link + '" target="_blank" style="background:#2563eb;color:white;padding:6px 16px;border-radius:20px;font-size:0.72rem;text-decoration:none;white-space:nowrap;">📖 开始学习</a>';
-            } else {
-                linkHtml = '<span style="background:#f1f5f9;color:#94a3b8;padding:6px 16px;border-radius:20px;font-size:0.72rem;">📌 无链接</span>';
-            }
-            return '<div style="background:#fff;border-radius:14px;padding:16px 18px;border:1px solid #eef2f6;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 1px 4px rgba(0,0,0,0.04);">' +
-                '<div style="flex:1;min-width:0;">' +
-                    '<div style="font-weight:600;font-size:0.85rem;color:#1f3a6b;">' + escapeHtml(item.name) + '</div>' +
-                    (item.desc ? '<div style="font-size:0.7rem;color:#5e6f8d;margin-top:3px;">📂 ' + escapeHtml(item.desc) + '</div>' : '') +
-                '</div>' +
-                '<div style="flex-shrink:0;">' + linkHtml + '</div>' +
-            '</div>';
-        }).join('');
-        container.innerHTML = '<div style="max-width:800px;margin:0 auto;">' +
-            '<div style="margin-bottom:20px;display:flex;align-items:center;gap:12px;">' +
-                '<button onclick="renderCategoryDetail(' + catIdx + ')" style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;">←</button>' +
-                '<div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,'+colors[0]+','+colors[1]+');display:flex;align-items:center;justify-content:center;font-size:1.3rem;">📂</div>' +
-                '<div style="flex:1;min-width:0;">' +
-                    '<div style="font-weight:800;font-size:1rem;color:#1f3a6b;">' + escapeHtml(g.title) + '</div>' +
-                    '<div style="font-size:0.7rem;color:#94a3b8;">' + g.items.length + ' 项课程' + (g.deadline ? ' · ⏰ ' + escapeHtml(g.deadline) : '') + '</div>' +
-                '</div>' +
-            '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:10px;">' + itemsHtml + '</div>' +
-        '</div>';
-    }
 
     // ==================== 失误分析看板 ====================
     const DEPLOYED_URL = 'https://jimu-111.github.io/youxuetang/';
@@ -25597,87 +23556,8 @@ document.getElementById('mainContent').innerHTML =
         };
     }
     // 生成考试记录 + 弹窗展示（主题词分布），返回 examRecord
-    function showExamGeneratedModal(selectedQuestions, topicList, reviewerName, sourceLabel, titleLabel, pushId) {
-        var examData = getExamHistory();
-        var examId = 'exam_' + Date.now();
-        var examCode = generateExamCode();
-        var examRecord = {
-            id: examId, examCode, reviewerName: reviewerName,
-            questions: selectedQuestions.filter(function(q) { return q.type !== 'qa'; }), generatedAt: new Date().toISOString(),
-            source: sourceLabel,
-            mistakeCategories: topicList.map(function(t) { return t.w; }),
-            status: 'pending', attempts: 0, records: [],
-            timeLimit: 40, maxAttempts: 2, wrongAnswers: []
-        };
-        examData[examId] = examRecord;
-        var baseUrl = window.location.href.split('?')[0];
-        var examUrl = baseUrl + '?exam=' + examCode;
-        var topicStr = topicList.length > 0
-            ? topicList.slice(0, 6).map(function(t) { return t.w + '(' + t.n + '题)'; }).join(' / ')
-            : '（无主题词命中，随机选题）';
-        var overlay = document.createElement('div');
-        overlay.className = 'modal-overlay';
-        overlay.style.zIndex = '2000';
-        overlay.innerHTML = '<div class="modal-container" style="max-width:650px;">' +
-            '<div class="modal-header">📝 ' + escapeHtml(titleLabel) + '<button class="modal-close-btn" id="genExamClose">✕</button></div>' +
-            '<div class="modal-body" style="text-align:center;">' +
-                '<div style="font-size:1.3rem;font-weight:700;color:#1f3a6b;">考试码：<span style="color:#c0392b;font-size:1.8rem;">' + examCode + '</span></div>' +
-                '<div style="font-size:0.85rem;color:#5e6f8d;margin-top:4px;">共 ' + selectedQuestions.length + ' 题 | 100分制 | ⏱️40分钟 | 支持补考</div>' +
-                '<div style="font-size:0.75rem;color:#94a3b8;margin-top:4px;">主题词分布：' + escapeHtml(topicStr) + '</div>' +
-                '<div style="background:#f8fafc;border-radius:14px;padding:14px;border:1px solid #eef2f6;text-align:center;">' +
-                    '<div style="font-weight:700;color:#1f3a6b;margin-bottom:8px;font-size:0.85rem;">🔗 考试链接</div>' +
-                    '<div style="background:white;border:1px solid #eef2f6;border-radius:8px;padding:8px;font-size:0.65rem;word-break:break-all;color:#5e6f8d;margin-bottom:6px;">' + DEPLOYED_URL + '?exam=' + examCode + '</div>' +
-                    '<button onclick="navigator.clipboard.writeText(\'' + escapeJsInAttr(examUrl) + '\');this.textContent=\'✅ 已复制\';setTimeout(function(){this.textContent=\'📋 复制链接\'}.bind(this),1500)" style="background:#2a5298;color:white;border:none;padding:6px 14px;border-radius:16px;cursor:pointer;font-size:0.75rem;">📋 复制链接</button>' +
-                '</div>' +
-                '<div style="display:flex;gap:8px;margin-top:12px;">' +
-                    '<button class="push-exam-btn admin-only" style="flex:1;background:#e67e22;color:white;border:none;padding:10px 16px;border-radius:20px;cursor:pointer;font-size:0.85rem;font-weight:600;">📤 飞书推送</button>' +
-                    '<button class="goto-exam-btn admin-only" style="flex:1;border:1px solid #e2e8f0;background:#f8fafc;padding:10px 16px;border-radius:20px;cursor:pointer;font-size:0.85rem;">📋 前往考试系统</button>' +
-                '</div>' +
-            '</div>' +
-        '</div>';
-        document.body.appendChild(overlay);
-        overlay.querySelector('#genExamClose').onclick = function() { overlay.remove(); };
-        overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
-        overlay.querySelector('.goto-exam-btn').onclick = function() { overlay.remove(); switchNav('examSystem'); };
-        var examPushBtn = overlay.querySelector('.push-exam-btn');
-        if (isPushedThisPeriod(pushId, 'exam')) {
-            examPushBtn.textContent = '✅ 已推送'; examPushBtn.style.background = '#27ae60';
-        }
-        examPushBtn.onclick = function() {
-            var btn = this;
-            confirmRepush(pushId, 'exam', function() {
-                btn.textContent = '⏳ 推送中…'; btn.style.background = '#e67e22';
-                feishuPushWorkflow('exam', {
-                    pushId: pushId,
-                    title: titleLabel,
-                    examCode: examCode,
-                    questionCount: selectedQuestions.length,
-                    examUrl: DEPLOYED_URL + '?exam=' + examCode
-                }, {
-                    onSuccess: function() {
-                        saveExamHistory(examData);
-                        logAdminAction('考试', '生成试卷并推送飞书', titleLabel + ' · ' + examCode);
-                        btn.textContent = '✅ 已推送'; btn.style.background = '#27ae60';
-                    }
-                });
-            });
-        };
-        return examRecord;
-    }
 
     // 按失误主题词出卷（2026-09-05 重写：品类选择 → 主题词分配 → 品类边界 + 全文匹配）
-    function generateExamFromErrors() {
-        var filtered = getFilteredErrors();
-        if (filtered.length === 0) { showAlert('当前筛选条件下无失误记录', '⚠️'); return; }
-        var qb = getQuestionBank();
-        if ((qb.questions || []).length === 0) { showAlert('题库为空，请先同步源题库', '⚠️'); return; }
-        chooseExamCategories(function(catNames) {
-            var selKeys = catNames.map(function(c) { return qbCatKey(c); }).filter(Boolean);
-            var result = generateExamByTopics(filtered, { catKeys: selKeys });
-            if (!result) return;
-            showExamGeneratedModal(result.selected, result.topicList, '通用（按失误主题）', '失误分析看板', '按失误主题出卷', '通用出卷');
-        });
-    }
 
     // 精准出卷：根据某人失误主题词出卷（2026-09-05 重写：主题词引擎 + 品类边界）
     function generatePrecisionExam(reviewerName) {
@@ -25864,11 +23744,6 @@ document.getElementById('mainContent').innerHTML =
             greenTooltip: '绿灯 ≤4次\n绿灯≤4次，无推送' };
     }
     // 分类用：red2也算reds
-    function classifyLight(count, thresholds) {
-        if (count <= thresholds.greenMax) return 'greens';
-        if (count <= thresholds.yellowMax) return 'yellows';
-        return 'reds';
-    }
 
     var _lightTooltipEl = null;
     function showLightTooltip(e, html) {
@@ -26375,35 +24250,7 @@ document.getElementById('mainContent').innerHTML =
         });
     }
 
-    function openLearningPlan(code) {
-        // 移除当前弹窗
-        var overlays = document.querySelectorAll('.modal-overlay');
-        overlays.forEach(function(o) { o.remove(); });
-        // 跳转
-        location.search = '?learnPlan=' + code;
-        renderLearningPlanView(code);
-    }
 
-    function generateQRForPlan(code) {
-        var url = location.origin + location.pathname + '?learnPlan=' + code;
-        var overlay = document.createElement('div');
-        overlay.className = 'modal-overlay'; overlay.style.zIndex = '3001';
-        overlay.innerHTML = '<div class="modal-container" style="max-width:360px;text-align:center;">' +
-            '<div class="modal-header">📱 扫码学习<button class="modal-close-btn" id="qrCloseBtn">✕</button></div>' +
-            '<div class="modal-body">' +
-                '<div id="qrCodeTarget" style="display:inline-block;padding:16px;background:white;border-radius:12px;"></div>' +
-                '<div style="font-size:0.72rem;color:#5e6f8d;margin-top:8px;">' + escapeHtml(url.substring(0, 80)) + '...</div>' +
-            '</div></div>';
-        document.body.appendChild(overlay);
-        overlay.querySelector('#qrCloseBtn').onclick = function() { overlay.remove(); };
-        overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
-        // 生成二维码
-        if (typeof QRCode !== 'undefined') {
-            new QRCode(document.getElementById('qrCodeTarget'), { text: url, width: 220, height: 220 });
-        } else {
-            document.getElementById('qrCodeTarget').innerHTML = '<div style=\"padding:20px;color:#94a3b8;\">二维码库未加载</div>';
-        }
-    }
 
     async function renderLearningPlanView(code) {
         var plans = getLearningPlans();
@@ -26476,18 +24323,6 @@ document.getElementById('mainContent').innerHTML =
     }
 
     // 页面加载时检查 learnPlan 哈希
-    function checkLearningPlanHash() {
-        var hash = location.hash;
-        var match = hash.match(/learnPlan=(.+)/);
-        if (match) {
-            var code = match[1];
-            setTimeout(function() {
-                if (document.getElementById('mainContent')) {
-                    renderLearningPlanView(code);
-                }
-            }, 500);
-        }
-    }
 
     // 学习地图推荐（保留用于页面内推荐展示）
     window._lmRecommend = null;
@@ -29195,10 +27030,6 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
     const FEISHU_PUSH_KEY = 'feishuPushRecords';
     function getFeishuPushRecords() { try { return JSON.parse(localStorage.getItem(FEISHU_PUSH_KEY) || '[]'); } catch(e) { return []; } }
     function saveFeishuPushRecords(d) { localStorage.setItem(FEISHU_PUSH_KEY, JSON.stringify(d)); }
-    function isFeishuPushed(key) {
-        var records = getFeishuPushRecords();
-        return records.some(function(r) { return r.pushKey === key; });
-    }
     function markFeishuPushed(key, meta) {
         meta = meta || {};
         var records = getFeishuPushRecords();
@@ -29208,47 +27039,8 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         saveFeishuPushRecords(records);
     }
 
-    async function searchFeishuUser(keyword) {
-        var token = getErrorDashboardToken() || await feishuRefreshToken() || await getFeishuToken();
-        if (!token) throw new Error('NEED_AUTH');
-        keyword = (keyword || '').trim();
-        var url = 'https://open.feishu.cn/open-apis/contact/v3/users?page_size=50&employment_status=active';
-        if (keyword) url += '&search_keyword=' + encodeURIComponent(keyword);
-        var resp = await feishuApiFetch(url, { headers: { 'Authorization': 'Bearer ' + token } });
-        var data = await resp.json();
-        if (data.code !== 0) throw new Error(data.msg || '搜索用户失败');
-        return (data.data && data.data.items) || [];
-    }
 
-    async function searchFeishuUserByDepartment(deptName) {
-        var token = getErrorDashboardToken() || await feishuRefreshToken() || await getFeishuToken();
-        if (!token) throw new Error('NEED_AUTH');
-        var resp = await feishuApiFetch(
-            'https://open.feishu.cn/open-apis/contact/v3/users/find_by_department?department_id=0&page_size=50',
-            { headers: { 'Authorization': 'Bearer ' + token } }
-        );
-        var data = await resp.json();
-        if (data.code !== 0 || !data.data || !data.data.items) return [];
-        var items = data.data.items;
-        if (deptName) {
-            var lower = deptName.toLowerCase();
-            items = items.filter(function(u) {
-                var depNames = (u.department_names || []).map(function(d) { return d.toLowerCase(); });
-                return depNames.some(function(d) { return d.indexOf(lower) >= 0; });
-            });
-        }
-        return items;
-    }
 
-    function _parseFeishuUser(user) {
-        return {
-            userId: user.user_id || user.open_id || '',
-            name: user.name || '',
-            avatar: user.avatar && user.avatar.avatar_72 || '',
-            department: (user.department_names || []).join(' / '),
-            email: user.email || ''
-        };
-    }
 
     function showFeishuContactPicker(options) {
         options = options || {};
@@ -29722,11 +27514,7 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
         saveReports(type, r);
     }
     // 向后兼容 — 考试试题专用（不改现有调用）
-    function getReportedQuestions() { return getReports('exam'); }
-    function saveReportedQuestions(data) { saveReports('exam', data); }
     function isQuestionReported(qid) { return isItemReported('exam', qid); }
-    function reportQuestion(qid, reason) { reportItem('exam', qid, reason); }
-    function resolveReportedQuestion(qid) { resolveReportItem('exam', qid); }
 
     async function reportTrainingCaseByIdx(idx, btn) {
         var cases = getManualCasesFull ? getManualCasesFull() : [];
@@ -29883,18 +27671,6 @@ return '<div class="report-box" style="margin-bottom:16px;padding:24px 18px;">' 
     const AUTO_PUSH_QUEUE_KEY = 'autoPushQueue';
     function getAutoPushQueue() { try { return JSON.parse(localStorage.getItem(AUTO_PUSH_QUEUE_KEY) || '{}'); } catch(e) { return {}; } }
     function saveAutoPushQueue(d) { localStorage.setItem(AUTO_PUSH_QUEUE_KEY, JSON.stringify(d)); }
-    // 加入周一自动推送队列
-    window._addToAutoPush = function(type, data, meta) {
-        var curWeek = getCurrentWeekKey();
-        var queue = getAutoPushQueue();
-        if (!queue[curWeek]) queue[curWeek] = [];
-        // 同一个人同类型不重复
-        var key = type + '_' + (data.reviewerName || data.title || data.pushId || '');
-        if (queue[curWeek].some(function(p) { return p.key === key; })) return;
-        queue[curWeek].push({ key: key, type: type, data: data, meta: meta, addedAt: Date.now() });
-        saveAutoPushQueue(queue);
-        showToast('📤 已加入周一自动推送队列（' + queue[curWeek].length + '人待推送）', 'success');
-    };
     // 清除某周的自动推送记录
     function clearAutoPushWeek(weekKey) {
         var queue = getAutoPushQueue();
