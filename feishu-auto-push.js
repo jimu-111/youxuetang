@@ -475,7 +475,7 @@ async function writePushRecords(pushRecords) {
         if (existingLearn === null) {
             console.log('  ⚠️ 读不到 learnPlanPushRecords，本次学习记录不写，避免覆盖历史');
         } else {
-            var newLearn = existingLearn.concat(learnRecords.map(function(r, i){ return { key: 'learn_'+r.reviewerName+'_'+(base+i), type: 'learn', title: r.reviewerName+' 学习地图', reviewerName: r.reviewerName, users: [{name: r.email}], site: '', time: r.pushedAt }; }));
+            var newLearn = existingLearn.concat(learnRecords.map(function(r, i){ return { key: 'learn_'+r.reviewerName+'_'+(base+i), type: 'learn', title: r.reviewerName+' 学习地图', reviewerName: r.reviewerName, users: [{name: r.email}], site: '', time: r.pushedAt, planCode: r.planCode || '', courseCount: (typeof r.courseCount === 'number' ? r.courseCount : 0), areaCount: (typeof r.areaCount === 'number' ? r.areaCount : 0) }; }));
             rows.push({ key: 'learnPlanPushRecords', value: JSON.stringify(newLearn), updated_at: new Date().toISOString() });
             summary.push('学习 ' + newLearn.length + ' 条(+' + learnRecords.length + ')');
         }
@@ -662,7 +662,7 @@ async function main() {
                 catch(e) { console.log('  ❌ ' + entry.name + ': ' + e.message); fail++; }
             } else if (entry.type === 'learn') {
                 var lcard = { config: { wide_screen_mode: true }, header: { title: { tag: 'plain_text', content: '🗺️ ' + entry.name + ' 学习地图' }, template: 'blue' }, elements: [{ tag: 'div', text: { tag: 'lark_md', content: '**' + entry.name + '** 上周失误 **' + entry.count + ' 次**，已达学习阈值\n课程：' + entry.courseCount + ' 节' } }, { tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: '🗺️ 学习地图' }, type: 'primary', url: SITE_URL + '?learnPlan=' + entry.code }] }] };
-                try { await sendCard(latestEmail(entry.name, entry.email), lcard, appToken); console.log('  🗺️ 学习 → ' + entry.name + ' [' + entry.code + '] ' + entry.courseCount + '课'); sent++; pushRecords.push({ type: 'learn', reviewerName: entry.name, planCode: entry.code, email: latestEmail(entry.name, entry.email), pushedAt: new Date().toISOString() }); }
+                try { await sendCard(latestEmail(entry.name, entry.email), lcard, appToken); console.log('  🗺️ 学习 → ' + entry.name + ' [' + entry.code + '] ' + entry.courseCount + '课'); sent++; pushRecords.push({ type: 'learn', reviewerName: entry.name, planCode: entry.code, email: latestEmail(entry.name, entry.email), pushedAt: new Date().toISOString(), courseCount: entry.courseCount || 0, areaCount: entry.areaCount || 0 }); }
                 catch(e) { console.log('  ❌ ' + entry.name + ': ' + e.message); fail++; }
             } else if (entry.type === 'train') {
                 var tcard = { config: { wide_screen_mode: true }, header: { title: { tag: 'plain_text', content: '📖 ' + entry.name + ' 精准培训' }, template: 'purple' }, elements: [{ tag: 'div', text: { tag: 'lark_md', content: '**' + entry.name + '** 上周失误 **' + entry.count + ' 次**，已达培训阈值\n匹配案例：' + entry.caseCount + ' 条' } }, { tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: '📖 查看培训' }, type: 'primary', url: SITE_URL + '?report=' + encodeURIComponent(entry.reportName) }] }] };
@@ -1160,11 +1160,11 @@ async function main() {
                 }).catch(function(){});
                 var areaNames = sortedAreas.slice(0,3).map(function(a){return a.name+'('+a.items.length+'课)';}).join('、');
                 if (PHASE === 'analyze') {
-                    pushQueue.push({ type: 'learn', name: name, email: email, count: count, code: planCode, courseCount: allItems.length });
+                    pushQueue.push({ type: 'learn', name: name, email: email, count: count, code: planCode, courseCount: allItems.length, areaCount: sortedAreas.length });
                     console.log('  🗺️ 加入队列 → ' + name + ' [' + planCode + '] ' + allItems.length + '课');
                 } else {
                     var lcard = {config:{wide_screen_mode:true},header:{title:{tag:'plain_text',content:'🗺️ '+name+' 学习地图'},template:'blue'},elements:[{tag:'div',text:{tag:'lark_md',content:'**'+name+'** 上周失误 **'+count+' 次**，已达学习阈值\n课程：'+allItems.length+' 节\n涉及：'+areaNames}},{tag:'action',actions:[{tag:'button',text:{tag:'plain_text',content:'🗺️ 学习地图'},type:'primary',url:SITE_URL+'?learnPlan='+planCode}]}]};
-                    try { await sendCard(email, lcard, appToken); console.log('  🗺️ 学习 → '+name+' ['+planCode+'] '+allItems.length+'课'); sent++; pushRecords.push({ type: 'learn', reviewerName: name, planCode: planCode, email: email, pushedAt: new Date().toISOString() }); }
+                    try { await sendCard(email, lcard, appToken); console.log('  🗺️ 学习 → '+name+' ['+planCode+'] '+allItems.length+'课'); sent++; pushRecords.push({ type: 'learn', reviewerName: name, planCode: planCode, email: email, pushedAt: new Date().toISOString(), courseCount: allItems.length, areaCount: sortedAreas.length }); }
                     catch(e) { console.log('  ❌ '+name+': '+e.message); fail++; }
                 }
             } else { console.log('  ⏭ '+name+' 未匹配到课程'); }
